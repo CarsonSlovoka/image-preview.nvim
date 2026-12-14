@@ -1,0 +1,113 @@
+--- 自動預覽：游標停留時顯示、離開時關閉
+local api = vim.api
+local core = require("image-preview.core")
+
+local M = {}
+
+local auto_group = api.nvim_create_augroup("ImagePreviewAuto", { clear = true })
+local current_auto_id = nil
+local current_path = nil
+
+--- Markdown 風格：![alt](path) 或 ![](path)
+--- @return string|nil
+local function get_markdown_path()
+  local line = api.nvim_get_current_line()
+  local col = vim.fn.col(".")
+  -- 找所有 ![...](path)
+  -- 捕獲順序：起始位置、路徑、結束位置
+  for start_pos, path, end_pos in line:gmatch("()!%[.-%]%((.-)%)()") do
+    if type(start_pos) == "number" and type(end_pos) == "number"
+        and start_pos <= col and col <= end_pos then
+      return path
+    end
+  end
+  -- 也支援單純 (path) 作為後備
+  for first, pair, after in line:gmatch("()(%b())()") do
+    if type(first) == "number" and type(after) == "number"
+        and first <= col and col < after then
+      return pair:sub(2, -2)
+    end
+  end
+end
+
+--- 解析並正規化路徑（相對路徑、~）
+--- @param raw string|nil
+--- @return string|nil
+local function normalize(raw)
+  if not raw or raw == "" then return end
+  raw = vim.trim(raw):gsub("^<(.*)>$", "%1")
+  if raw:sub(1, 2) == "~/" then
+    raw = vim.fs.joinpath(vim.fn.expand("~"), raw:sub(3))
+  elseif raw:sub(1, 1) ~= "/" then
+    local dir = vim.fs.dirname(api.nvim_buf_get_name(0))
+    raw = vim.fs.joinpath(dir or vim.fn.getcwd(), raw)
+  end
+  if vim.fn.filereadable(raw) == 1 then
+    return raw
+  end
+end
+
+--- 啟動自動預覽
+--- @param opts? table
+---   opts.get_path? fun(): string|nil  自訂路徑取得函式（回傳原始路徑字串即可）
+---   opts.filetypes? string[]           限制檔案類型（預設不限制）
+---   opts.hold_event? string            停留事件（預設 CursorHold）
+---   opts.leave_events? string[]        離開事件（預設 CursorMoved, CursorMovedI）
+function M.enable(opts)
+  opts = opts or {}
+  local get_raw = opts.get_path or get_markdown_path
+  local filetypes = opts.filetypes
+  local hold = opts.hold_event or "CursorHold"
+  local leave = opts.leave_events or { "CursorMoved", "CursorMovedI" }
+
+  local function should_run()
+    if not filetypes then return true end
+    return vim.tbl_contains(filetypes, vim.bo.filetype)
+  end
+
+  local function update()
+    if not should_run() then
+      if current_auto_id then
+        core.close(current_auto_id)
+        current_auto_id = nil
+        current_path = nil
+      end
+      return
+    end
+
+    local raw = get_raw()
+    local path = normalize(raw)
+    if path == current_path then return end
+
+    if current_auto_id then
+      core.close(current_auto_id)
+      current_auto_id = nil
+    end
+    current_path = path
+
+    if path then
+      current_auto_id = core.show(path)
+    end
+  end
+
+  api.nvim_create_autocmd(hold, {
+    group = auto_group,
+    callback = update,
+  })
+  api.nvim_create_autocmd(leave, {
+    group = auto_group,
+    callback = update,
+  })
+end
+
+--- 停用自動預覽
+function M.disable()
+  api.nvim_clear_autocmds({ group = auto_group })
+  if current_auto_id then
+    core.close(current_auto_id)
+    current_auto_id = nil
+    current_path = nil
+  end
+end
+
+return M

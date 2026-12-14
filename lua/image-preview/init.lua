@@ -5,6 +5,7 @@
 --- @module image-preview
 local core = require("image-preview.core")
 local config = require("image-preview.config")
+local auto = require("image-preview.auto")
 
 local M = {}
 
@@ -42,6 +43,21 @@ function M.toggle()
   else
     M.show_under_cursor()
   end
+end
+
+--- 啟用游標停留自動預覽
+--- @param opts? table
+---   opts.get_path? fun(): string|nil
+---   opts.filetypes? string[]
+---   opts.hold_event? string
+---   opts.leave_events? string[]
+function M.enable_auto(opts)
+  auto.enable(opts)
+end
+
+--- 停用自動預覽
+function M.disable_auto()
+  auto.disable()
 end
 
 return M

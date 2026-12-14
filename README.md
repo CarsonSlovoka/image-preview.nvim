@@ -13,6 +13,7 @@
 - 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉所有預覽
 - 不支援 KGP 時，自動回退到外部預覽工具
 - 可選啟用 oil.nvim 支援
+- 可選啟用游標停留自動預覽（例如 Markdown `![]()`）
 
 ## 需求
 
@@ -77,6 +78,34 @@ ip.close()
 ### oil.nvim
 
 若在 `setup` 中設定 `oil_support = true`，在 oil buffer 中將游標移到圖片檔案上，即可使用 `toggle` 或 `show_under_cursor` 預覽。
+
+### 游標停留自動預覽
+
+方便用 autocmd 的方式，讓游標停留在圖片路徑上時自動顯示，離開時自動關閉。
+
+```lua
+-- 預設已內建 Markdown `![alt](path)` / `![](path)` 偵測
+require("image-preview").enable_auto({
+  filetypes = { "markdown" },   -- 可選，限制檔案類型
+  -- hold_event = "CursorHold", -- 預設
+  -- leave_events = { "CursorMoved", "CursorMovedI" },
+})
+
+-- 自訂路徑取得函式（回傳原始路徑字串即可，會自動正規化）
+require("image-preview").enable_auto({
+  get_path = function()
+    -- 自己的邏輯，回傳 path 或 nil
+    local line = vim.api.nvim_get_current_line()
+    -- ...
+    return some_path
+  end,
+})
+
+-- 停用
+require("image-preview").disable_auto()
+```
+
+建議搭配 `vim.o.updatetime = 300`（或更小）讓 `CursorHold` 反應更快。
 
 ## 運作方式
 
