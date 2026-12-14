@@ -48,7 +48,7 @@ local function get_path()
   path = vim.trim(path or ''):gsub('^<(.*)>$', '%1')
   if path == '' then
     return
-        warn('請把游標移到 (圖片路徑) 內，或選取單行路徑')
+        warn('Move cursor inside (image path) or select a single-line path')
   end
   if path:sub(1, 2) == '~/' then
     path = vim.fs.joinpath(fn.expand('~'), path:sub(3))
@@ -58,7 +58,7 @@ local function get_path()
   end
   if fn.filereadable(path) ~= 1 then
     return
-        warn('無法讀取圖片 ' .. path)
+        warn('Cannot read image: ' .. path)
   end
   return path
 end
@@ -72,7 +72,7 @@ local function external(path)
     return ok and job > 0
   end
   if osname == 'Darwin' then
-    if not launch({ 'open', '-a', 'Preview', path }) then warn('無法啟動 Preview') end
+    if not launch({ 'open', '-a', 'Preview', path }) then warn('Failed to launch Preview') end
   elseif osname == 'Linux' then
     if fn.executable('swayimg') == 1 and launch({ 'swayimg', path }) then
       return
@@ -80,10 +80,10 @@ local function external(path)
     if fn.executable('chafa') == 1 and fn.exists(':Chafa') == 2 then
       api.nvim_cmd({ cmd = 'Chafa', args = { path }, magic = { file = false, bar = false } }, {})
     else
-      warn('請安裝 swayimg，或安裝 chafa 並定義 :Chafa')
+      warn('Please install swayimg, or install chafa and define :Chafa')
     end
   else
-    warn('沒有適用於 ' .. osname .. ' 的外部預覽工具')
+    warn('No external preview tool available for ' .. osname)
   end
 end
 
