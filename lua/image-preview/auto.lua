@@ -1,12 +1,27 @@
 --- 自動預覽：游標停留時顯示、離開時關閉
 local api = vim.api
 local core = require("image-preview.core")
+local config = require("image-preview.config")
 
 local M = {}
 
 local auto_group = api.nvim_create_augroup("ImagePreviewAuto", { clear = true })
 local current_auto_id = nil
 local current_path = nil
+
+local image_exts = {
+  png = true, jpg = true, jpeg = true, gif = true, webp = true,
+  bmp = true, tiff = true, tif = true, svg = true, ico = true,
+  avif = true, heic = true, heif = true,
+}
+
+--- 是否為常見圖片副檔名
+--- @param path string
+--- @return boolean
+local function is_image(path)
+  local ext = path:match("%.([^%.]+)$")
+  return ext and image_exts[ext:lower()] or false
+end
 
 --- Markdown 風格：![alt](path) 或 ![](path)
 --- @return string|nil
@@ -62,7 +77,23 @@ function M.enable(opts)
 
   local function should_run()
     if not filetypes then return true end
+    -- oil buffer 在啟用 oil_support 時一律允許
+    if config.options.oil_support and vim.bo.filetype == "oil" then
+      return true
+    end
     return vim.tbl_contains(filetypes, vim.bo.filetype)
+  end
+
+  local function get_candidate()
+    -- oil 優先（需 oil_support）
+    if config.options.oil_support and vim.bo.filetype == "oil" then
+      local oil_path = require("image-preview.oil").get_path()
+      if oil_path and is_image(oil_path) then
+        return oil_path
+      end
+      return nil
+    end
+    return get_raw()
   end
 
   local function update()
@@ -75,8 +106,12 @@ function M.enable(opts)
       return
     end
 
-    local raw = get_raw()
+    local raw = get_candidate()
     local path = normalize(raw)
+    -- oil 路徑已是絕對路徑，normalize 仍會做 filereadable 檢查
+    if path and not is_image(path) then
+      path = nil
+    end
     if path == current_path then return end
 
     if current_auto_id then

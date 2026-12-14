@@ -119,7 +119,17 @@ end)
 
 ### oil.nvim
 
-若在 `setup` 中設定 `oil_support = true`，在 oil buffer 中將游標移到圖片檔案上，即可使用 `toggle` 或 `show_under_cursor` 預覽。
+若在 `setup` 中設定 `oil_support = true`：
+
+- 在 oil buffer 中可使用 `toggle` / `show_under_cursor` 預覽游標下的檔案。
+- 若同時啟用 `enable_auto()`，游標停留在圖片檔（依副檔名判斷）上時會自動預覽，移開時自動關閉。
+
+```lua
+require("image-preview").setup({
+  oil_support = true,
+})
+require("image-preview").enable_auto()
+```
 
 ### 游標停留自動預覽
 
