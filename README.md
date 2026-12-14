@@ -1,6 +1,6 @@
 # image-preview.nvim
 
-在 Neovim 中預覽圖片的輕量外掛。優先使用 Kitty Graphics Protocol (KGP) 在終端機內直接顯示圖片，若不支援則自動回退到外部工具。
+在 Neovim 中預覽圖片的輕量外掛。優先使用 Kitty Graphics Protocol (KGP) 在終端機內直接顯示圖片，若不支援則自動回退到外部工具。支援多張圖片同時顯示與自訂位置／大小。
 
 ## 功能
 
@@ -8,9 +8,11 @@
 - 支援 Visual 模式：選取單行路徑後預覽
 - 優先使用終端機內建的 Kitty Graphics Protocol 顯示（需 Neovim 0.13+ 與支援的終端）
 - PNG 可直接顯示；其他常見圖片格式會透過 `ffmpeg` 轉換後顯示
-- 自動置中並依視窗大小縮放
-- 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉預覽
+- 自動置中並依視窗大小縮放（可自訂）
+- 支援多張圖片同時顯示，並可指定每張的位置與大小
+- 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉所有預覽
 - 不支援 KGP 時，自動回退到外部預覽工具
+- 可選啟用 oil.nvim 支援
 
 ## 需求
 
@@ -21,6 +23,7 @@
   - **Linux**：優先 `swayimg`，其次 `chafa`（需自行定義 `:Chafa` 指令）
   - 其他系統：目前無內建外部工具支援
 - 非 PNG 格式轉換：需安裝 `ffmpeg`（可選）
+- oil.nvim 支援（可選）：需已安裝並載入 oil.nvim
 
 ## 安裝
 
@@ -28,33 +31,56 @@
 vim.pack.add({ "https://github.com/CarsonSlovoka/image-preview.nvim" })
 ```
 
----
-
-也可自行管理, 例如:
-
-將此資料夾放到 `~/.local/share/nvim/site/pack/*/start/`
+## 設定
 
 ```lua
-vim.cmd.packadd("image-preview.nvim")
+require("image-preview").setup({
+  oil_support = false,          -- 是否在 oil.nvim buffer 中支援預覽
+  default_placement = "center", -- 目前主要供未來擴充，實際位置由 show 的 opts 控制
+})
 ```
 
 ## 使用方式
 
+### 基本 toggle（相容舊用法）
+
 ```lua
--- 建議綁定快捷鍵
 vim.keymap.set({ "n", "v" }, "<leader>gi", require("image-preview").toggle, { desc = "預覽或關閉圖片" })
 ```
 
-- **Normal 模式**：將游標移到 `(path/to/image.png)` 的括號內，按下快捷鍵
-- **Visual 模式**：選取單行圖片路徑後按下快捷鍵
-- 再次按下快捷鍵即可關閉預覽
-- 也可直接呼叫：
-  - `require("image-preview").toggle()`
-  - `require("image-preview").close()`
+- 有任何預覽開啟時會全部關閉；否則顯示游標下或選取的圖片。
+
+### 顯示多張與自訂位置
+
+```lua
+local ip = require("image-preview")
+
+-- 顯示游標下的圖片（預設置中、自動大小）
+ip.show_under_cursor()
+
+-- 指定絕對路徑與位置／大小
+local id1 = ip.show("/path/to/a.png", { row = 2, col = 5, width = 40, height = 20 })
+local id2 = ip.show("/path/to/b.png", { row = 2, col = 50 })
+
+-- 關閉特定一張
+ip.close(id1)
+
+-- 關閉全部
+ip.close()
+```
+
+`show` 的 `opts` 可選欄位：
+
+- `row`, `col`：顯示位置（字元格）。若不指定則自動置中。
+- `width`, `height`：顯示大小。若不指定則依圖片比例與視窗自動縮放。
+
+### oil.nvim
+
+若在 `setup` 中設定 `oil_support = true`，在 oil buffer 中將游標移到圖片檔案上，即可使用 `toggle` 或 `show_under_cursor` 預覽。
 
 ## 運作方式
 
-1. 從游標位置或視覺選取取得圖片路徑（會處理 `~` 與相對路徑）
+1. 從游標位置、視覺選取或（若啟用）oil 取得圖片路徑
 2. 檢查檔案是否可讀取
 3. 若 Neovim 版本與終端支援 KGP：
    - 第一次會發送能力查詢（`a=q`，不會顯示測試圖），結果會快取下來
