@@ -1,13 +1,31 @@
+--- image-preview.nvim
+--- 在 Neovim 中預覽圖片。優先使用 Kitty Graphics Protocol (KGP) 進行終端內顯示，
+--- 否則回退到外部工具（macOS Preview、swayimg、chafa 等）。
+---
+--- @module image-preview
 local M = {}
+
 local api, fn = vim.api, vim.fn
+
+--- @class image-preview.Session
+--- @field path string 圖片絕對路徑
+--- @field job? vim.SystemObj ffmpeg 轉換工作
+--- @field id? integer KGP 圖片 ID
+
+--- @type image-preview.Session|nil
 local active
+
 local group = api.nvim_create_augroup('LocalImagePreview', { clear = true })
 
+--- 顯示警告訊息
+--- @param msg string
 local function warn(msg)
   vim.notify(msg, vim.log.levels.WARN)
 end
 
--- 只處理本機檔案。Normal 模式支援同一行內的括號和巢狀括號
+--- 取得目前游標下或視覺選取的圖片路徑（僅本機檔案）
+--- Normal 模式支援同一行內的括號與巢狀括號。
+--- @return string|nil 絕對路徑，失敗時回傳 nil 並發出警告
 local function get_path()
   local mode, path = fn.mode()
   if mode == 'n' then
@@ -45,6 +63,8 @@ local function get_path()
   return path
 end
 
+--- 使用外部程式預覽圖片
+--- @param path string 圖片絕對路徑
 local function external(path)
   local osname = vim.uv.os_uname().sysname
   local function launch(argv)
@@ -67,6 +87,7 @@ local function external(path)
   end
 end
 
+--- 關閉目前的圖片預覽
 function M.close()
   local s = active
   if not s then
@@ -78,6 +99,8 @@ function M.close()
   if s.id then pcall(vim.ui.img.del, s.id) end
 end
 
+--- 回退到外部預覽並清理目前 session
+--- @param s image-preview.Session
 local function fallback(s)
   if active ~= s then
     return
@@ -86,7 +109,10 @@ local function fallback(s)
   external(s.path)
 end
 
--- 讀取 PNG IHDR，以字元格高約為寬的兩倍來估算置中尺寸
+--- 根據 PNG IHDR 計算終端內置中顯示的位置與尺寸
+--- 以字元格高度約為寬度的兩倍來估算。
+--- @param data string PNG 二進位資料
+--- @return table {row, col, width, height, zindex}
 local function placement(data)
   local function uint32(i)
     local a, b, c, d = data:byte(i, i + 3)
@@ -109,6 +135,9 @@ end
 
 local png = '\137PNG\r\n\026\n'
 
+--- 使用 vim.ui.img 顯示 PNG 資料
+--- @param s image-preview.Session
+--- @param data string|nil PNG 資料
 local function display(s, data)
   if active ~= s then
     return
@@ -125,6 +154,8 @@ local function display(s, data)
   s.id = id
 end
 
+--- 載入並顯示圖片（PNG 直接讀取，其他格式透過 ffmpeg 轉換）
+--- @param s image-preview.Session
 local function load_image(s)
   if active ~= s then
     return
@@ -156,7 +187,9 @@ local function load_image(s)
   s.job = job
 end
 
--- KGP 的 a=q 只查詢能力，不會顯示測試圖片。忽略其他終端機回應
+--- 探測終端機是否支援 Kitty Graphics Protocol
+--- a=q 僅查詢能力，不會顯示測試圖片。忽略其他終端機回應。
+--- @param s image-preview.Session
 local function probe(s)
   local id = tostring(math.random(100000, 99999999))
   local listener
@@ -186,6 +219,7 @@ local function probe(s)
   vim.defer_fn(function() finish(false) end, 350)
 end
 
+--- 切換圖片預覽：若已開啟則關閉，否則預覽游標下或選取的圖片
 function M.toggle()
   if active then
     return M.close()
