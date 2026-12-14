@@ -1,0 +1,207 @@
+local M = {}
+local api, fn = vim.api, vim.fn
+local active
+local group = api.nvim_create_augroup('LocalImagePreview', { clear = true })
+
+local function warn(msg)
+  vim.notify(msg, vim.log.levels.WARN)
+end
+
+-- 只處理本機檔案。Normal 模式支援同一行內的括號和巢狀括號
+local function get_path()
+  local mode, path = fn.mode()
+  if mode == 'n' then
+    local line, col = api.nvim_get_current_line(), fn.col('.')
+    for first, pair, after in line:gmatch('()(%b())()') do
+      if first <= col and col < after then
+        path = pair:sub(2, -2)
+        break
+      end
+    end
+  else
+    local kind = ({ s = 'v', S = 'V', ['\019'] = '\022' })[mode] or mode
+    local lines = fn.getregion(fn.getpos('v'), fn.getpos('.'), {
+      type = kind, exclusive = vim.o.selection == 'exclusive',
+    })
+    api.nvim_feedkeys('\027', 'nx', false)
+    if #lines == 1 then path = lines[1] end
+  end
+
+  path = vim.trim(path or ''):gsub('^<(.*)>$', '%1')
+  if path == '' then
+    return
+        warn('請把游標移到 (圖片路徑) 內，或選取單行路徑')
+  end
+  if path:sub(1, 2) == '~/' then
+    path = vim.fs.joinpath(fn.expand('~'), path:sub(3))
+  elseif path:sub(1, 1) ~= '/' then
+    local dir = vim.fs.dirname(api.nvim_buf_get_name(0))
+    path = vim.fs.joinpath(dir or fn.getcwd(), path)
+  end
+  if fn.filereadable(path) ~= 1 then
+    return
+        warn('無法讀取圖片 ' .. path)
+  end
+  return path
+end
+
+local function external(path)
+  local osname = vim.uv.os_uname().sysname
+  local function launch(argv)
+    local ok, job = pcall(fn.jobstart, argv, { detach = true })
+    return ok and job > 0
+  end
+  if osname == 'Darwin' then
+    if not launch({ 'open', '-a', 'Preview', path }) then warn('無法啟動 Preview') end
+  elseif osname == 'Linux' then
+    if fn.executable('swayimg') == 1 and launch({ 'swayimg', path }) then
+      return
+    end
+    if fn.executable('chafa') == 1 and fn.exists(':Chafa') == 2 then
+      api.nvim_cmd({ cmd = 'Chafa', args = { path }, magic = { file = false, bar = false } }, {})
+    else
+      warn('請安裝 swayimg，或安裝 chafa 並定義 :Chafa')
+    end
+  else
+    warn('沒有適用於 ' .. osname .. ' 的外部預覽工具')
+  end
+end
+
+function M.close()
+  local s = active
+  if not s then
+    return
+  end
+  active = nil
+  api.nvim_clear_autocmds({ group = group })
+  if s.job then pcall(s.job.kill, s.job, 15) end
+  if s.id then pcall(vim.ui.img.del, s.id) end
+end
+
+local function fallback(s)
+  if active ~= s then
+    return
+  end
+  M.close()
+  external(s.path)
+end
+
+-- 讀取 PNG IHDR，以字元格高約為寬的兩倍來估算置中尺寸
+local function placement(data)
+  local function uint32(i)
+    local a, b, c, d = data:byte(i, i + 3)
+    return ((a * 256 + b) * 256 + c) * 256 + d
+  end
+  local w, h = uint32(17), uint32(21)
+  assert(w > 0 and h > 0)
+  local cols, rows = vim.o.columns, math.max(1, vim.o.lines - vim.o.cmdheight)
+  local scale = math.min(cols * 0.8 / w, rows * 0.8 * 2 / h)
+  local width = math.max(1, math.floor(w * scale))
+  local height = math.max(1, math.floor(h * scale / 2))
+  return {
+    row = 1 + math.floor((rows - height) / 2),
+    col = 1 + math.floor((cols - width) / 2),
+    width = width,
+    height = height,
+    zindex = 50,
+  }
+end
+
+local png = '\137PNG\r\n\026\n'
+
+local function display(s, data)
+  if active ~= s then
+    return
+  end
+  if not data or data:sub(1, 8) ~= png then
+    return fallback(s)
+  end
+  local ok, id = pcall(function()
+    return vim.ui.img.set(data, placement(data))
+  end)
+  if not ok or type(id) ~= 'number' then
+    return fallback(s)
+  end
+  s.id = id
+end
+
+local function load_image(s)
+  if active ~= s then
+    return
+  end
+  local ok, sig = pcall(fn.readblob, s.path, 0, 8)
+  if ok and sig == png then
+    local read, data = pcall(fn.readblob, s.path)
+    return display(s, read and data)
+  end
+  if fn.executable('ffmpeg') ~= 1 then
+    return fallback(s)
+  end
+  local started, job = pcall(vim.system, {
+    'ffmpeg', '-v', 'error', '-nostdin',
+    '-protocol_whitelist',
+    'file,pipe',
+    '-i', s.path,
+    '-frames:v', '1',
+    '-f', 'image2pipe',
+    '-c:v', 'png',
+    'pipe:1',
+  }, { text = false }, vim.schedule_wrap(function(result)
+    s.job = nil
+    display(s, result.code == 0 and result.stdout)
+  end))
+  if not started then
+    return fallback(s)
+  end
+  s.job = job
+end
+
+-- KGP 的 a=q 只查詢能力，不會顯示測試圖片。忽略其他終端機回應
+local function probe(s)
+  local id = tostring(math.random(100000, 99999999))
+  local listener
+  local function finish(supported)
+    if active ~= s or not listener then
+      return
+    end
+    api.nvim_del_autocmd(listener)
+    listener = nil
+    if supported then
+      load_image(s)
+    else
+      fallback(s)
+    end
+  end
+  listener = api.nvim_create_autocmd('TermResponse', {
+    group = group,
+    callback = function(ev)
+      local reply, status = ev.data.sequence:match('^\027_Gi=(%d+)[^;]*;([A-Z]+)')
+      if reply == id then vim.schedule(function() finish(status == 'OK') end) end
+    end,
+  })
+  local query = '\027_Gi=' .. id .. ',s=1,v=1,a=q,t=d,f=24;AAAA\027\\'
+  if not pcall(api.nvim_ui_send, query) then
+    return finish(false)
+  end
+  vim.defer_fn(function() finish(false) end, 350)
+end
+
+function M.toggle()
+  if active then
+    return M.close()
+  end
+  local path = get_path()
+  if not path then
+    return
+  end
+  if fn.has('nvim-0.13') ~= 1 or not (vim.ui.img and vim.ui.img.set and vim.ui.img.del) then
+    return external(path)
+  end
+  active = { path = path }
+  api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'VimResized', 'VimLeavePre' }, {
+    group = group, callback = M.close,
+  })
+  probe(active)
+end
+
+return M
