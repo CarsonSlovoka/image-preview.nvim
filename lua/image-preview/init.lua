@@ -36,6 +36,13 @@ function M.close(id)
   core.close(id)
 end
 
+--- 動態調整已顯示圖片的位置或大小
+--- @param id? integer 指定 id 則只更新該張；nil 則更新全部目前顯示的，並同步更新預設（影響之後的 toggle / 自動預覽）
+--- @param opts table {row?, col?, width?, height?, placement?}
+function M.update(id, opts)
+  core.update(id, opts)
+end
+
 --- 切換預覽（相容舊用法：有任何開啟則全部關閉，否則顯示游標下的圖片）
 function M.toggle()
   if core.has_any() then

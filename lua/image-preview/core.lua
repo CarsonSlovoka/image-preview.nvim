@@ -9,7 +9,8 @@ local M = {}
 --- @field path string
 --- @field job? vim.SystemObj
 --- @field img_id? integer KGP 圖片 ID
---- @field opts? table 使用者指定的位置/大小
+--- @field opts table 位置／大小選項
+--- @field data? string 已載入的 PNG 資料（供動態更新用）
 
 --- @type table<integer, image-preview.Session>
 local sessions = {}
@@ -98,12 +99,14 @@ local function external(path)
   end
 end
 
---- 計算預設置中位置與大小
+--- 計算位置與大小（合併預設與呼叫者 opts）
 --- @param data string
 --- @param opts? table
 --- @return table
 local function compute_placement(data, opts)
-  opts = opts or {}
+  local cfg = config.options.default or {}
+  opts = vim.tbl_extend("force", cfg, opts or {})
+
   local function uint32(i)
     local a, b, c, d = data:byte(i, i + 3)
     return ((a * 256 + b) * 256 + c) * 256 + d
@@ -120,17 +123,42 @@ local function compute_placement(data, opts)
   local height = opts.height or math.max(1, math.floor(h * scale / 2))
 
   local row, col
+  if type(opts.placement) == "function" then
+    local p = opts.placement(w, h, cols, rows)
+    return {
+      row = p.row or 1,
+      col = p.col or 1,
+      width = p.width or width,
+      height = p.height or height,
+      zindex = 50,
+    }
+  end
+
   if opts.row and opts.col then
     row, col = opts.row, opts.col
   else
-    -- 預設置中
-    row = 1 + math.floor((rows - height) / 2)
-    col = 1 + math.floor((cols - width) / 2)
+    local place = opts.placement or "center"
+    if place == "top" then
+      row, col = 1, math.floor((cols - width) / 2) + 1
+    elseif place == "bottom" then
+      row, col = rows - height + 1, math.floor((cols - width) / 2) + 1
+    elseif place == "top-left" then
+      row, col = 1, 1
+    elseif place == "top-right" then
+      row, col = 1, cols - width + 1
+    elseif place == "bottom-left" then
+      row, col = rows - height + 1, 1
+    elseif place == "bottom-right" then
+      row, col = rows - height + 1, cols - width + 1
+    else -- center
+      row = 1 + math.floor((rows - height) / 2)
+      col = 1 + math.floor((cols - width) / 2)
+    end
   end
 
   return {
-    row = row,
-    col = col,
+    row = math.max(1, row),
+    col = math.max(1, col),
     width = width,
     height = height,
     zindex = 50,
@@ -185,6 +213,7 @@ local function display(s, data)
     return fallback(s)
   end
   s.img_id = img_id
+  s.data = data
 end
 
 --- 載入圖片
@@ -267,7 +296,9 @@ function M.show(path, opts)
 
   local id = next_id
   next_id = next_id + 1
-  local s = { id = id, path = path, opts = opts or {} }
+  -- 合併預設
+  local merged = vim.tbl_extend("force", config.options.default or {}, opts or {})
+  local s = { id = id, path = path, opts = merged }
   sessions[id] = s
 
   -- 確保有自動關閉的 autocmd（只註冊一次）
@@ -284,6 +315,42 @@ function M.show(path, opts)
     probe(s)
   end
   return id
+end
+
+--- 動態更新已顯示圖片的位置或大小
+--- @param id? integer 指定 id 則只更新該張；nil 則更新全部目前顯示的，並同步更新預設設定（影響之後的 toggle / 自動預覽）
+--- @param opts table {row?, col?, width?, height?, placement?}
+function M.update(id, opts)
+  local function apply(s)
+    s.opts = vim.tbl_extend("force", s.opts or {}, opts or {})
+    if not s.data then return end
+    if s.img_id then
+      pcall(vim.ui.img.del, s.img_id)
+      s.img_id = nil
+    end
+    display(s, s.data)
+  end
+
+  if id then
+    local s = sessions[id]
+    if s then apply(s) end
+  else
+    -- 同步更新預設，讓之後透過 toggle 或 autocmd 顯示的圖片也套用
+    config.options.default = vim.tbl_extend("force", config.options.default or {}, opts or {})
+
+    -- 先收集，避免迭代中修改 sessions 導致只處理到部分項目
+    local list = {}
+    for _, s in pairs(sessions) do
+      table.insert(list, s)
+    end
+    for _, s in ipairs(list) do
+      apply(s)
+    end
+    vim.notify(
+      string.format("Defaults updated; applied to %d current image(s)", #list),
+      vim.log.levels.INFO
+    )
+  end
 end
 
 --- 是否有任何開啟中的預覽

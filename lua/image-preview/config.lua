@@ -1,13 +1,23 @@
 --- 設定管理
+--- @class image-preview.DefaultOpts
+--- @field placement? "center"|"top"|"bottom"|"top-left"|"top-right"|"bottom-left"|"bottom-right"|fun(w: number, h: number, cols: number, rows: number): {row: number, col: number, width: number, height: number}
+--- @field row? number
+--- @field col? number
+--- @field width? number
+--- @field height? number
+
 --- @class image-preview.Config
 --- @field oil_support boolean 是否啟用 oil.nvim 支援
---- @field default_placement string|function 預設位置策略
+--- @field default image-preview.DefaultOpts 預設位置與大小
 local M = {}
 
 --- @type image-preview.Config
 local defaults = {
   oil_support = false,
-  default_placement = "center",
+  default = {
+    placement = "center",
+    -- row, col, width, height 留空表示自動
+  },
 }
 
 --- @type image-preview.Config

@@ -37,7 +37,16 @@ vim.pack.add({ "https://github.com/CarsonSlovoka/image-preview.nvim" })
 ```lua
 require("image-preview").setup({
   oil_support = false,          -- 是否在 oil.nvim buffer 中支援預覽
-  default_placement = "center", -- 目前主要供未來擴充，實際位置由 show 的 opts 控制
+
+  -- 預設位置與大小（可被 show / update 的 opts 覆寫）
+  default = {
+    placement = "center",       -- "center" | "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+                                -- 或自訂函式 function(img_w, img_h, cols, rows) return {row, col, width, height} end
+    -- row = 2,                 -- 指定絕對位置時會優先於 placement
+    -- col = 5,
+    -- width = 40,              -- 不指定則自動依圖片比例縮放
+    -- height = 20,
+  },
 })
 ```
 
@@ -70,10 +79,43 @@ ip.close(id1)
 ip.close()
 ```
 
-`show` 的 `opts` 可選欄位：
+`show` 的 `opts` 可選欄位（會覆寫 setup 的 default）：
 
-- `row`, `col`：顯示位置（字元格）。若不指定則自動置中。
+- `row`, `col`：顯示位置（字元格）。若同時指定則優先於 `placement`。
 - `width`, `height`：顯示大小。若不指定則依圖片比例與視窗自動縮放。
+- `placement`：`"center"` / `"top"` / `"bottom"` / `"top-left"` / `"top-right"` / `"bottom-left"` / `"bottom-right"`，或自訂函式。
+
+### 動態調整位置與大小
+
+顯示後若對位置或大小不滿意，可即時調整：
+
+```lua
+local id = require("image-preview").show_under_cursor()
+
+-- 移動特定一張
+require("image-preview").update(id, { row = 5, col = 10 })
+
+-- 改大小
+require("image-preview").update(id, { width = 60, height = 30 })
+
+-- 改用其他位置策略
+require("image-preview").update(id, { placement = "top-right" })
+
+-- id 為 nil 時：
+-- 1. 套用到所有目前開啟的預覽
+-- 2. 同步更新預設設定，之後用 toggle 或 autocmd 自動預覽也會使用這些值
+require("image-preview").update(nil, { placement = "top", width = 40 })
+```
+
+也可以綁定快捷鍵方便操作，例如：
+
+```lua
+local ip = require("image-preview")
+-- 假設只有一張，或自行記錄 id
+vim.keymap.set("n", "<leader>ih", function()
+  -- 範例：把最近一張往上移（需自行維護 id）
+end)
+```
 
 ### oil.nvim
 
