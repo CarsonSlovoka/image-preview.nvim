@@ -15,6 +15,9 @@ local api, fn = vim.api, vim.fn
 --- @type image-preview.Session|nil
 local active
 
+--- @type boolean|nil KGP 支援狀態快取（nil 表示尚未探測）
+local kgp_supported
+
 local group = api.nvim_create_augroup('LocalImagePreview', { clear = true })
 
 --- 顯示警告訊息
@@ -197,6 +200,7 @@ local function probe(s)
     if active ~= s or not listener then
       return
     end
+    kgp_supported = supported
     api.nvim_del_autocmd(listener)
     listener = nil
     if supported then
@@ -231,11 +235,18 @@ function M.toggle()
   if fn.has('nvim-0.13') ~= 1 or not (vim.ui.img and vim.ui.img.set and vim.ui.img.del) then
     return external(path)
   end
+  if kgp_supported == false then
+    return external(path)
+  end
   active = { path = path }
   api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'VimResized', 'VimLeavePre' }, {
     group = group, callback = M.close,
   })
-  probe(active)
+  if kgp_supported == true then
+    load_image(active)
+  else
+    probe(active)
+  end
 end
 
 return M
