@@ -15,7 +15,7 @@ local M = {}
 local defaults = {
   oil_support = false,
   default = {
-    placement = "center",
+    placement = "top-right",
     -- row, col, width, height 留空表示自動
   },
 }
