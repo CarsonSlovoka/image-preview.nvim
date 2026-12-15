@@ -73,7 +73,7 @@ local function read_and_show(opts)
 
   req.event = api.nvim_create_autocmd("TermResponse", {
     callback = function(ev)
-      -- nvim_ui_send 會觸發這個事件
+      --  此事件在終端機有收到回應，都會觸發. nvim_ui_send 只是向系統要了資料，所以系統回過來的時候，使用此事件可以來攔截
 
       -- ev.data.sequence 是真實終端機回傳的資料. 回傳給 Neovim 的控制序列
       -- ❗ 請求可能拆成多次來發送
@@ -111,11 +111,18 @@ local function read_and_show(opts)
       end
     end,
   })
+
+  -- 建一個timer, 如果成功後會cancel
   req.timer = vim.defer_fn(function()
     finish("讀取逾時，請檢查終端機的 OSC 5522 支援與讀取權限，或先離開 tmux 測試")
   end, timeout_ms)
+
   local ok, err = pcall(
-  -- nvim_ui_send 它負責將資料傳送給支援終端機輸出的 UI, 5522為為協議名, type=read 會嘗試去終端機要資料
+  -- nvim_ui_send 它負責將資料傳送給支援終端機輸出的 UI,
+  -- 5522為協議名(這個可用來操作剪貼簿),
+  -- type=read (表示操作行為為讀取)
+  -- mime來曉得解碼後的格式 (image/png, 也可以是: text/plain, text/html, image/tiff, image/jpeg, ...)
+  -- 送出之後，電腦就會主動和終端機做溝通. Term
     api.nvim_ui_send, "\027]5522;type=read:id=" .. req.id .. ";" .. mime .. "\027\\")
   if not ok then finish(tostring(err)) end
 end
