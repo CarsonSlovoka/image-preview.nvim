@@ -10,7 +10,8 @@
 - PNG 可直接顯示；其他常見圖片格式會透過 `ffmpeg` 轉換後顯示
 - 自動置中並依視窗大小縮放（可自訂）
 - 支援多張圖片同時顯示，並可指定每張的位置與大小
-- 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉所有預覽
+- 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉一般預覽
+- 剪貼簿圖片（`:ClipboardImage`）為持久顯示，不隨 buffer 切換關閉
 - 不支援 KGP 時，自動回退到外部預覽工具
 - 可選啟用 oil.nvim 支援
 - 可選啟用游標停留自動預覽（例如 Markdown `![]()`）
@@ -106,6 +107,43 @@ require("image-preview").update(id, { placement = "top-right" })
 -- 2. 同步更新預設設定，之後用 toggle 或 autocmd 自動預覽也會使用這些值
 require("image-preview").update(nil, { placement = "top", width = 40 })
 ```
+
+### 剪貼簿圖片（持久顯示）
+
+需要終端機支援 OSC 5522（剪貼簿讀取）與 Kitty Graphics Protocol。
+
+```vim
+" 用預設位置與大小（置中、自動縮放）顯示剪貼簿圖片
+:ClipboardImage
+
+" 指定絕對位置與大小：row col width height
+:ClipboardImage 1 60 40 20
+:ClipboardImage 30 10 50 25
+```
+
+- 每次呼叫都會新增一張圖片，並在訊息中顯示其 id。
+- 這些圖片為 **persistent**：切換 buffer / window 或調整視窗大小都不會自動關閉。
+- 可用一般 API 管理：
+
+```lua
+local ip = require("image-preview")
+-- 關閉特定一張（id 從上面訊息取得）
+ip.close(id)
+-- 或移動／調整大小
+ip.update(id, { row = 5, col = 10 })
+```
+
+關閉指令：
+
+```vim
+" 關閉所有由 :ClipboardImage 建立的圖片
+:ClipboardImageClose
+
+" 關閉指定 id
+:ClipboardImageClose 3
+```
+
+離開 Neovim 時會一併清除。
 
 也可以綁定快捷鍵方便操作，例如：
 

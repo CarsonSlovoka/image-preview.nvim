@@ -6,11 +6,13 @@ local M = {}
 
 --- @class image-preview.Session
 --- @field id integer
---- @field path string
+--- @field path? string
 --- @field job? vim.SystemObj
 --- @field img_id? integer KGP 圖片 ID
 --- @field opts table 位置／大小選項
 --- @field data? string 已載入的 PNG 資料（供動態更新用）
+--- @field persistent? boolean 是否為持久圖片（不隨 buffer 切換關閉）
+--- @field source? string 來源標記，例如 "clipboard"
 
 --- @type table<integer, image-preview.Session>
 local sessions = {}
@@ -194,7 +196,37 @@ end
 local function fallback(s)
   if not sessions[s.id] then return end
   close_session(s)
-  external(s.path)
+  if s.path then
+    external(s.path)
+  end
+end
+
+--- 確保自動關閉 autocmd 已註冊（僅在第一個 session 時）
+local function ensure_autocmd()
+  if vim.tbl_count(sessions) ~= 1 then return end
+  api.nvim_create_autocmd({ "BufLeave", "WinLeave", "VimResized", "VimLeavePre" }, {
+    group = group,
+    callback = function(ev)
+      if ev.event == "VimLeavePre" then
+        M.close()
+        return
+      end
+      -- 只關閉非持久的 session
+      local to_close = {}
+      for id, s in pairs(sessions) do
+        if not s.persistent then
+          to_close[#to_close + 1] = id
+        end
+      end
+      for _, id in ipairs(to_close) do
+        local s = sessions[id]
+        if s then close_session(s) end
+      end
+      if next(sessions) == nil then
+        api.nvim_clear_autocmds({ group = group })
+      end
+    end,
+  })
 end
 
 --- 顯示 PNG
@@ -301,13 +333,7 @@ function M.show(path, opts)
   local s = { id = id, path = path, opts = merged }
   sessions[id] = s
 
-  -- 確保有自動關閉的 autocmd（只註冊一次）
-  if vim.tbl_count(sessions) == 1 then
-    api.nvim_create_autocmd({ "BufLeave", "WinLeave", "VimResized", "VimLeavePre" }, {
-      group = group,
-      callback = function() M.close() end,
-    })
-  end
+  ensure_autocmd()
 
   if kgp_supported == true then
     load_image(s)
@@ -315,6 +341,104 @@ function M.show(path, opts)
     probe(s)
   end
   return id
+end
+
+--- 從記憶體中的 PNG 資料顯示圖片（供剪貼簿等使用）
+--- @param data string PNG 位元組
+--- @param opts? table {row?, col?, width?, height?, persistent?, source?}
+--- @return integer|nil id
+function M.show_data(data, opts)
+  if not data or data:sub(1, 8) ~= png then
+    warn("Invalid PNG data")
+    return
+  end
+  if fn.has("nvim-0.13") ~= 1 or not (vim.ui.img and vim.ui.img.set and vim.ui.img.del) then
+    warn("vim.ui.img not available (need Neovim 0.13+)")
+    return
+  end
+  if kgp_supported == false then
+    warn("Kitty Graphics Protocol not supported")
+    return
+  end
+
+  local id = next_id
+  next_id = next_id + 1
+  local merged = vim.tbl_extend("force", config.options.default or {}, opts or {})
+  local s = {
+    id = id,
+    path = nil,
+    opts = merged,
+    data = data,
+    persistent = opts and opts.persistent or false,
+    source = opts and opts.source,
+  }
+  sessions[id] = s
+
+  ensure_autocmd()
+
+  local function do_display()
+    if not sessions[s.id] then return end
+    display(s, data)
+  end
+
+  if kgp_supported == true then
+    do_display()
+  else
+    -- 複用 probe 邏輯，成功後直接顯示（不走 load_image）
+    local query_id = tostring(math.random(100000, 99999999))
+    local listener
+    local function finish(supported)
+      if not sessions[s.id] or not listener then return end
+      kgp_supported = supported
+      api.nvim_del_autocmd(listener)
+      listener = nil
+      if supported then
+        do_display()
+      else
+        close_session(s)
+        warn("Kitty Graphics Protocol not supported")
+      end
+    end
+    listener = api.nvim_create_autocmd("TermResponse", {
+      group = group,
+      callback = function(ev)
+        local reply, status = ev.data.sequence:match("^\027_Gi=(%d+)[^;]*;([A-Z]+)")
+        if reply == query_id then vim.schedule(function() finish(status == "OK") end) end
+      end,
+    })
+    local query = "\027_Gi=" .. query_id .. ",s=1,v=1,a=q,t=d,f=24;AAAA\027\\"
+    if not pcall(api.nvim_ui_send, query) then
+      return finish(false)
+    end
+    vim.defer_fn(function() finish(false) end, 350)
+  end
+  return id
+end
+
+--- 關閉指定來源的圖片（不指定 id 則關閉該來源全部）
+--- @param source string
+--- @param id? integer
+function M.close_by_source(source, id)
+  if id then
+    local s = sessions[id]
+    if s and s.source == source then
+      close_session(s)
+    end
+  else
+    local to_close = {}
+    for sid, s in pairs(sessions) do
+      if s.source == source then
+        to_close[#to_close + 1] = sid
+      end
+    end
+    for _, sid in ipairs(to_close) do
+      local s = sessions[sid]
+      if s then close_session(s) end
+    end
+  end
+  if next(sessions) == nil then
+    api.nvim_clear_autocmds({ group = group })
+  end
 end
 
 --- 動態更新已顯示圖片的位置或大小

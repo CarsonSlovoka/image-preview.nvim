@@ -6,6 +6,7 @@
 local core = require("image-preview.core")
 local config = require("image-preview.config")
 local auto = require("image-preview.auto")
+local clipboard = require("image-preview.clipboard")
 
 local M = {}
 
