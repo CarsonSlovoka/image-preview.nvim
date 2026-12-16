@@ -212,7 +212,7 @@ require("image-preview").enable_auto({
 })
 ```
 
-- 預設輸出 SVG，再由現有流程（KGP / ffmpeg）顯示。
+- 預設輸出 SVG，再由現有流程（KGP / ffmpeg）顯示（目前 SVG 會有問題，暫時不支援）。
 - 渲染結果會快取在 `stdpath("cache")/image-preview/mermaid/`。
 - 沒安裝 `mmdr` 時會自動跳過，不影響其他圖片預覽。
 - 位置與大小沿用 `setup()` 中的 `default` 設定。
