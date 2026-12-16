@@ -1,0 +1,111 @@
+--- Health checks for image-preview.nvim
+--- Run with `:checkhealth image-preview`
+local M = {}
+
+--- @return nil
+function M.check()
+  local config = require("image-preview.config")
+
+  vim.health.start("image-preview.nvim")
+
+  -- Neovim version
+  if vim.fn.has("nvim-0.13") == 1 then
+    vim.health.ok("Neovim >= 0.13 (recommended, vim.ui.img available)")
+  elseif vim.fn.has("nvim-0.10") == 1 then
+    vim.health.warn(
+      "Neovim >= 0.10 but < 0.13",
+      { "Upgrade to Neovim 0.13+ for in-terminal image display via vim.ui.img" }
+    )
+  else
+    vim.health.error("Neovim < 0.10", { "This plugin requires Neovim 0.10+" })
+  end
+
+  -- vim.ui.img API
+  if vim.ui.img and type(vim.ui.img.set) == "function" and type(vim.ui.img.del) == "function" then
+    vim.health.ok("vim.ui.img API available")
+  else
+    vim.health.warn(
+      "vim.ui.img not available",
+      { "In-terminal display will fall back to external tools" }
+    )
+  end
+
+  vim.health.info("Kitty Graphics Protocol (KGP) support is probed at runtime on the first preview attempt")
+
+  -- ffmpeg (for non-PNG)
+  if vim.fn.executable("ffmpeg") == 1 then
+    vim.health.ok("ffmpeg found (used to convert non-PNG images)")
+  else
+    vim.health.warn(
+      "ffmpeg not found",
+      { "Install ffmpeg to preview non-PNG formats (JPEG, WebP, etc.)" }
+    )
+  end
+
+  -- External fallback tools
+  local osname = vim.uv.os_uname().sysname
+  vim.health.start("External fallback tools (" .. osname .. ")")
+
+  if osname == "Darwin" then
+    vim.health.ok("macOS Preview available via `open -a Preview`")
+  elseif osname == "Linux" then
+    local has_swayimg = vim.fn.executable("swayimg") == 1
+    local has_chafa = vim.fn.executable("chafa") == 1
+    local has_chafa_cmd = vim.fn.exists(":Chafa") == 2
+
+    if has_swayimg then
+      vim.health.ok("swayimg found (preferred external viewer)")
+    else
+      vim.health.info("swayimg not found")
+    end
+
+    if has_chafa then
+      if has_chafa_cmd then
+        vim.health.ok("chafa found and :Chafa command is defined")
+      else
+        vim.health.warn(
+          "chafa found but :Chafa command is not defined",
+          { "Define a user command `:Chafa` that calls chafa, or prefer installing swayimg" }
+        )
+      end
+    else
+      vim.health.info("chafa not found")
+    end
+
+    if not has_swayimg and not (has_chafa and has_chafa_cmd) then
+      vim.health.warn(
+        "No recommended external preview tool available",
+        {
+          "Install swayimg (preferred), or",
+          "Install chafa and define a `:Chafa` user command",
+        }
+      )
+    end
+  else
+    vim.health.info("No built-in external fallback for " .. osname .. " (KGP or custom tooling required)")
+  end
+
+  -- Optional integrations
+  vim.health.start("Optional integrations")
+
+  if config.options.oil_support then
+    local ok = pcall(require, "oil")
+    if ok then
+      vim.health.ok("oil.nvim support enabled and oil is available")
+    else
+      vim.health.error(
+        "oil_support = true but oil.nvim could not be loaded",
+        { "Install and load oil.nvim, or set oil_support = false in setup()" }
+      )
+    end
+  else
+    vim.health.info("oil.nvim support is disabled (oil_support = false)")
+  end
+
+  -- Clipboard / OSC 5522
+  vim.health.info(
+    "Clipboard image (:ClipboardImage) requires terminal support for OSC 5522 (e.g. Ghostty 1.4+, Kitty). This cannot be reliably detected at check time."
+  )
+end
+
+return M

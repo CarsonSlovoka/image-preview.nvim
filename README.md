@@ -207,6 +207,23 @@ require("image-preview").disable_auto()
    - 支援則讀取圖片（非 PNG 會用 ffmpeg 轉成 PNG）並透過 `vim.ui.img` 顯示
 4. 不支援或失敗時，自動呼叫外部工具預覽
 
+## Health Check
+
+執行以下指令檢查環境與依賴：
+
+```vim
+:checkhealth image-preview
+```
+
+會檢查：
+
+- Neovim 版本（建議 0.13+）
+- `vim.ui.img` API 是否可用
+- `ffmpeg`（非 PNG 轉換）
+- 作業系統對應的外部回退工具（macOS Preview / Linux swayimg 或 chafa）
+- oil.nvim 整合（若已啟用）
+- 剪貼簿 OSC 5522 相關提示
+
 ## 授權
 
 MIT License — Copyright (c) 2026 Carson Tseng
