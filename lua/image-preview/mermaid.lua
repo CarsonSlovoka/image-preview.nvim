@@ -9,6 +9,10 @@ local config = require("image-preview.config")
 local M = {}
 
 local cache_dir = vim.fs.joinpath(vim.fn.stdpath("cache"), "image-preview", "mermaid")
+local png_sig = "\137PNG\r\n\026\n"
+
+--- 已通知過的快取路徑（session 內只通知一次）
+local notified_cache = {}
 
 --- 確保快取目錄存在
 local function ensure_cache_dir()
@@ -77,34 +81,94 @@ function M.extract_block()
   return content
 end
 
---- 將 mermaid 內容渲染成 png（有快取）
+--- 無快取：在記憶體中渲染成 PNG bytes（mmdr SVG → rsvg-convert PNG）
 --- @param content string
---- @return string|nil path 渲染後的 png 路徑
-function M.render(content)
-  if not content or content == "" then return nil end
-  if vim.fn.executable("mmdr") ~= 1 then
+--- @return string|nil png_data
+local function render_to_memory(content)
+  -- 1. mmdr 輸出 SVG 到記憶體
+  local ok, job = pcall(vim.system, {
+    "mmdr", "-e", "svg", "-i", "-",
+  }, {
+    stdin = content,
+    text = true,
+  })
+  if not ok or not job then
+    vim.notify("Failed to start mmdr", vim.log.levels.ERROR)
+    return nil
+  end
+  local result = job:wait()
+  if not result or result.code ~= 0 or not result.stdout or #result.stdout < 20 then
+    local err = (result and result.stderr) or ""
+    local msg = "mmdr failed to render Mermaid diagram"
+    if err ~= "" then
+      msg = msg .. ":\n" .. err:gsub("\n", " "):sub(1, 300)
+    elseif result and result.stdout then
+      msg = msg .. ":\n" .. result.stdout:sub(1, 200)
+    end
+    vim.notify(msg, vim.log.levels.ERROR)
+    return nil
+  end
+  local svg = result.stdout
+
+  -- 2. rsvg-convert 把 SVG 轉成 PNG bytes
+  if vim.fn.executable("rsvg-convert") ~= 1 then
+    vim.notify(
+      "In-memory Mermaid preview requires rsvg-convert (librsvg). "
+        .. "Install it or set mermaid.cache = true in setup().",
+      vim.log.levels.WARN
+    )
     return nil
   end
 
+  local rsvg_ok, rsvg_job = pcall(vim.system, {
+    "rsvg-convert", "-f", "png",
+  }, {
+    stdin = svg,
+    text = false, -- 必須 false 才能正確拿到 binary PNG
+  })
+  if not rsvg_ok or not rsvg_job then
+    vim.notify("Failed to start rsvg-convert", vim.log.levels.ERROR)
+    return nil
+  end
+  local rsvg_result = rsvg_job:wait()
+  if not rsvg_result or rsvg_result.code ~= 0 or not rsvg_result.stdout or rsvg_result.stdout:sub(1, 8) ~= png_sig then
+    local err = (rsvg_result and rsvg_result.stderr) or ""
+    local msg = "Failed to convert Mermaid SVG to PNG"
+    if err ~= "" then
+      msg = msg .. ": " .. err:gsub("\n", " "):sub(1, 200)
+    end
+    vim.notify(msg, vim.log.levels.ERROR)
+    return nil
+  end
+
+  return rsvg_result.stdout
+end
+
+--- 有快取：渲染成檔案路徑（或回傳已存在的）
+--- @param content string
+--- @return string|nil path
+local function render_to_cache(content)
   ensure_cache_dir()
   local hash = content_hash(content)
   local out_path = vim.fs.joinpath(cache_dir, hash .. ".png")
 
   -- 已有快取
   if vim.fn.filereadable(out_path) == 1 then
+    if not notified_cache[out_path] then
+      notified_cache[out_path] = true
+      vim.notify("Mermaid diagram from cache: " .. out_path, vim.log.levels.INFO)
+    end
     return out_path
   end
 
-  -- 呼叫 mmdr
+  -- 呼叫 mmdr 寫檔
   local result = vim.fn.system({
     "mmdr",
     "-e", "png",
     "-o", out_path,
   }, content)
 
-  -- 簡單檢查是否成功
   if vim.v.shell_error ~= 0 or vim.fn.filereadable(out_path) ~= 1 then
-    -- 失敗時清掉可能的半成品
     pcall(vim.fn.delete, out_path)
     local msg = "mmdr failed to render Mermaid diagram"
     if result and result ~= "" then
@@ -119,13 +183,29 @@ function M.render(content)
   return out_path
 end
 
---- 如果目前游標在 mermaid 區塊內，回傳渲染後的圖片路徑
---- @return string|nil
-function M.get_image_path()
-  if not config.options.mermaid then return nil end
+--- 如果目前游標在 mermaid 區塊內，回傳預覽結果
+--- @return string|nil path, string|nil data
+function M.get_preview()
+  local mermaid_opts = config.options.mermaid
+  if not mermaid_opts or not mermaid_opts.enabled then return nil, nil end
+  if vim.fn.executable("mmdr") ~= 1 then return nil, nil end
+
   local content = M.extract_block()
-  if not content then return nil end
-  return M.render(content)
+  if not content then return nil, nil end
+
+  if mermaid_opts.cache then
+    local path = render_to_cache(content)
+    return path, nil
+  else
+    local data = render_to_memory(content)
+    return nil, data
+  end
+end
+
+-- 保留舊 API 名稱（只回傳 path，供其他可能的呼叫）
+function M.get_image_path()
+  local path, _ = M.get_preview()
+  return path
 end
 
 return M

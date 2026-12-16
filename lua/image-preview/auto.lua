@@ -109,10 +109,15 @@ function M.enable(opts)
     if raw then return raw end
 
     -- Mermaid 區塊（若啟用）
-    if config.options.mermaid then
-      local mermaid_path = require("image-preview.mermaid").get_image_path()
-      if mermaid_path then
-        return mermaid_path
+    if config.options.mermaid and config.options.mermaid.enabled then
+      local path, data = require("image-preview.mermaid").get_preview()
+      if path then
+        return path
+      end
+      if data then
+        -- 用內容雜湊當 key，避免重複顯示同一張
+        local hash = tostring(#data) .. "_" .. data:sub(1, 16):gsub("%W", "_")
+        return { data = data, key = "mermaid:" .. hash }
       end
     end
 
@@ -130,21 +135,31 @@ function M.enable(opts)
     end
 
     local raw = get_candidate()
-    local path = normalize(raw)
-    -- oil 路徑已是絕對路徑，normalize 仍會做 filereadable 檢查
-    if path and not is_image(path) then
-      path = nil
+    local path, data, key
+    if type(raw) == "string" then
+      path = normalize(raw)
+      -- oil 路徑已是絕對路徑，normalize 仍會做 filereadable 檢查
+      if path and not is_image(path) then
+        path = nil
+      end
+      key = path
+    elseif type(raw) == "table" and raw.data then
+      data = raw.data
+      key = raw.key
     end
-    if path == current_path then return end
+
+    if key == current_path then return end
 
     if current_auto_id then
       core.close(current_auto_id)
       current_auto_id = nil
     end
-    current_path = path
+    current_path = key
 
     if path then
       current_auto_id = core.show(path)
+    elseif data then
+      current_auto_id = core.show_data(data)
     end
   end
 

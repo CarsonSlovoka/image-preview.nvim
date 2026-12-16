@@ -6,16 +6,23 @@
 --- @field width? number
 --- @field height? number
 
+--- @class image-preview.MermaidOpts
+--- @field enabled boolean 是否啟用 Mermaid 圖表預覽（需安裝 mmdr）
+--- @field cache boolean 是否使用快取（預設 false，避免寫入磁碟）
+
 --- @class image-preview.Config
 --- @field oil_support boolean 是否啟用 oil.nvim 支援
---- @field mermaid boolean 是否啟用 Mermaid 圖表預覽（需安裝 mmdr）
+--- @field mermaid image-preview.MermaidOpts Mermaid 相關設定
 --- @field default image-preview.DefaultOpts 預設位置與大小
 local M = {}
 
 --- @type image-preview.Config
 local defaults = {
   oil_support = false,
-  mermaid = true, -- 有安裝 mmdr 時才會真正生效
+  mermaid = {
+    enabled = true, -- 有安裝 mmdr 時才會真正生效
+    cache = false,  -- 預設不使用快取
+  },
   default = {
     placement = "top-right",
     -- row, col, width, height 留空表示自動
@@ -28,7 +35,12 @@ M.options = vim.deepcopy(defaults)
 --- 套用使用者設定
 --- @param opts? image-preview.Config
 function M.setup(opts)
-  M.options = vim.tbl_deep_extend("force", defaults, opts or {})
+  opts = opts or {}
+  -- 相容舊寫法：mermaid = true/false
+  if type(opts.mermaid) == "boolean" then
+    opts.mermaid = { enabled = opts.mermaid }
+  end
+  M.options = vim.tbl_deep_extend("force", defaults, opts)
 end
 
 return M

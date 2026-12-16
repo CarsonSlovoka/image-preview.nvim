@@ -40,7 +40,10 @@ vim.pack.add({ "https://github.com/CarsonSlovoka/image-preview.nvim" })
 ```lua
 require("image-preview").setup({
   oil_support = false,          -- 是否在 oil.nvim buffer 中支援預覽
-  mermaid = true,               -- 是否啟用 Mermaid 圖表預覽（需安裝 mmdr）
+  mermaid = {                   -- Mermaid 圖表預覽設定（需安裝 mmdr）
+    enabled = true,             -- 是否啟用
+    cache = false,              -- 是否使用快取（預設 false，純記憶體渲染）
+  },
 
   -- 預設位置與大小（可被 show / update 的 opts 覆寫）
   default = {
@@ -202,19 +205,23 @@ require("image-preview").disable_auto()
 
 ### Mermaid 圖表預覽
 
-若已安裝 [`mmdr`](https://github.com/1jehuang/mermaid-rs-renderer)（`mermaid-rs-renderer`），並在 `setup()` 中保持 `mermaid = true`（預設值），則游標停留在 Markdown 的 ```mermaid 區塊上時，會自動渲染並顯示圖表。
+若已安裝 [`mmdr`](https://github.com/1jehuang/mermaid-rs-renderer)（`mermaid-rs-renderer`），並在 `setup()` 中啟用 Mermaid，則游標停留在 Markdown 的 ```mermaid 區塊上時，會自動渲染並顯示圖表。
 
 ```lua
 require("image-preview").setup({
-  mermaid = true,   -- 預設即為 true
+  mermaid = {
+    enabled = true,   -- 預設 true
+    cache = false,    -- 預設 false（純記憶體，不寫檔）
+  },
 })
 require("image-preview").enable_auto({
   filetypes = { "markdown" },
 })
 ```
 
-- 預設輸出 SVG，再由現有流程（KGP / ffmpeg）顯示（目前 SVG 會有問題，暫時不支援）。
-- 渲染結果會快取在 `stdpath("cache")/image-preview/mermaid/`。
+- 預設輸出 PNG。
+- **`cache = false`（預設）**：全程在記憶體中進行（`mmdr` 輸出 SVG → `rsvg-convert` 轉成 PNG），不產生任何臨時檔或快取檔。需要安裝 `rsvg-convert`（`librsvg`）。
+- **`cache = true`**：渲染結果會快取在 `stdpath("cache")/image-preview/mermaid/`。從快取讀取時，會在本次 session 第一次通知該檔案的完整路徑。
 - 沒安裝 `mmdr` 時會自動跳過，不影響其他圖片預覽。
 - 位置與大小沿用 `setup()` 中的 `default` 設定。
 
@@ -222,6 +229,15 @@ require("image-preview").enable_auto({
 
 ```bash
 cargo install mermaid-rs-renderer
+```
+
+無快取模式還需要：
+
+```bash
+# macOS
+brew install librsvg
+# 或 Debian/Ubuntu
+sudo apt install librsvg2-bin
 ```
 
 ## 運作方式

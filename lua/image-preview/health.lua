@@ -120,9 +120,21 @@ function M.check()
   end
 
   -- Mermaid (mmdr)
-  if config.options.mermaid then
+  local mermaid_opts = config.options.mermaid
+  if mermaid_opts and mermaid_opts.enabled then
     if vim.fn.executable("mmdr") == 1 then
       vim.health.ok("mmdr found (Mermaid diagram rendering enabled)")
+      if mermaid_opts.cache then
+        vim.health.info("Mermaid cache is enabled (stdpath('cache')/image-preview/mermaid/)")
+      else
+        vim.health.info("Mermaid cache is disabled (in-memory render via SVG + rsvg-convert)")
+        if vim.fn.executable("rsvg-convert") ~= 1 then
+          vim.health.warn(
+            "rsvg-convert not found (required for no-cache Mermaid preview)",
+            { "Install librsvg, or set mermaid.cache = true in setup()" }
+          )
+        end
+      end
     else
       vim.health.warn(
         "mmdr not found",
@@ -134,7 +146,7 @@ function M.check()
       )
     end
   else
-    vim.health.info("Mermaid support is disabled (mermaid = false)")
+    vim.health.info("Mermaid support is disabled (mermaid.enabled = false)")
   end
 end
 
