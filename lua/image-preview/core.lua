@@ -267,13 +267,54 @@ local function load_image(s)
       warn("SVG preview requires rsvg-convert (brew install librsvg). Skipping.")
       return fallback(s)
     end
+
+    -- 有 xmllint 時先做快速驗證，擋掉明顯格式錯誤的 SVG
+    if fn.executable("xmllint") == 1 then
+      local ok, check = pcall(vim.system, { "xmllint", "--noout", s.path }, { text = true })
+      if ok and check then
+        local finished = check:wait(1000)
+        if finished then
+          local result = check:wait(0)
+          if result and result.code ~= 0 then
+            local msg = "Invalid SVG (xmllint)"
+            if result.stderr and result.stderr ~= "" then
+              msg = msg .. ": " .. result.stderr:gsub("\n", " "):sub(1, 200)
+            end
+            warn(msg)
+            -- return fallback(s) -- 已經有問題了, fallback 也不會有好結果
+            return
+          end
+        else
+          -- xmllint 自己超時，直接跳過
+          warn("xmllint timed out while validating SVG. Skipping.")
+          return fallback(s)
+        end
+      end
+    end
+
     local started, job = pcall(vim.system, {
       "rsvg-convert",
       "-f", "png",
       s.path,
-    }, { text = false }, vim.schedule_wrap(function(result)
+    }, {
+      text = false,
+      timeout = 1500, -- 沒有 xmllint 或通過驗證但仍卡住時的保險
+    }, vim.schedule_wrap(function(result)
       s.job = nil
-      display(s, result.code == 0 and result.stdout)
+      if not sessions[s.id] then return end
+      if result.code == 0 and result.stdout and result.stdout:sub(1, 8) == png then
+        display(s, result.stdout)
+      else
+        local msg = "Failed to convert SVG"
+        if result.code == 124 or (result.stderr and result.stderr:match("timeout")) then
+          msg = "SVG conversion timed out (possibly malformed SVG)"
+        elseif result.stderr and result.stderr ~= "" then
+          msg = msg .. ": " .. result.stderr:gsub("\n", " ")
+        end
+        warn(msg)
+        -- fallback(s) -- 理論上會過，不然fallback也不會有好結果
+        return
+      end
     end))
     if not started then
       return fallback(s)

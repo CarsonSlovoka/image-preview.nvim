@@ -52,6 +52,13 @@ function M.check()
     )
   end
 
+  -- xmllint (optional SVG validation)
+  if vim.fn.executable("xmllint") == 1 then
+    vim.health.ok("xmllint found (will pre-validate SVG before conversion)")
+  else
+    vim.health.info("xmllint not found (malformed SVG will rely on rsvg-convert timeout)")
+  end
+
   -- External fallback tools
   local osname = vim.uv.os_uname().sysname
   vim.health.start("External fallback tools (" .. osname .. ")")
