@@ -257,6 +257,32 @@ local function load_image(s)
     local read, data = pcall(fn.readblob, s.path)
     return display(s, read and data)
   end
+
+  local ext = s.path:match("%.([^%.]+)$")
+  ext = ext and ext:lower()
+
+  -- SVG：優先使用 rsvg-convert；沒有則跳過（避免 ffmpeg 卡住）
+  if ext == "svg" then
+    if fn.executable("rsvg-convert") ~= 1 then
+      warn("SVG preview requires rsvg-convert (brew install librsvg). Skipping.")
+      return fallback(s)
+    end
+    local started, job = pcall(vim.system, {
+      "rsvg-convert",
+      "-f", "png",
+      s.path,
+    }, { text = false }, vim.schedule_wrap(function(result)
+      s.job = nil
+      display(s, result.code == 0 and result.stdout)
+    end))
+    if not started then
+      return fallback(s)
+    end
+    s.job = job
+    return
+  end
+
+  -- 其他非 PNG：用 ffmpeg
   if fn.executable("ffmpeg") ~= 1 then
     return fallback(s)
   end

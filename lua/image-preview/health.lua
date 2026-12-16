@@ -42,6 +42,16 @@ function M.check()
     )
   end
 
+  -- rsvg-convert (for SVG)
+  if vim.fn.executable("rsvg-convert") == 1 then
+    vim.health.ok("rsvg-convert found (SVG preview enabled)")
+  else
+    vim.health.info(
+      "rsvg-convert not found",
+      { "SVG files will be skipped. Install with: brew install librsvg" }
+    )
+  end
+
   -- External fallback tools
   local osname = vim.uv.os_uname().sysname
   vim.health.start("External fallback tools (" .. osname .. ")")

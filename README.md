@@ -8,6 +8,7 @@
 - 支援 Visual 模式：選取單行路徑後預覽
 - 優先使用終端機內建的 Kitty Graphics Protocol 顯示（需 Neovim 0.13+ 與支援的終端）
 - PNG 可直接顯示；其他常見圖片格式會透過 `ffmpeg` 轉換後顯示
+- SVG 需安裝 `rsvg-convert`（`brew install librsvg`）才會處理；沒有則跳過
 - 自動置中並依視窗大小縮放（可自訂）
 - 支援多張圖片同時顯示，並可指定每張的位置與大小
 - 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉一般預覽
