@@ -90,8 +90,6 @@ function M.render(content)
   local hash = content_hash(content)
   local out_path = vim.fs.joinpath(cache_dir, hash .. ".png")
 
-  print(out_path)
-
   -- 已有快取
   if vim.fn.filereadable(out_path) == 1 then
     return out_path
@@ -108,6 +106,13 @@ function M.render(content)
   if vim.v.shell_error ~= 0 or vim.fn.filereadable(out_path) ~= 1 then
     -- 失敗時清掉可能的半成品
     pcall(vim.fn.delete, out_path)
+    local msg = "mmdr failed to render Mermaid diagram"
+    if result and result ~= "" then
+      msg = msg .. ":\n" .. result
+    else
+      msg = msg .. " (exit code " .. tostring(vim.v.shell_error) .. ")"
+    end
+    vim.notify(msg, vim.log.levels.ERROR)
     return nil
   end
 
