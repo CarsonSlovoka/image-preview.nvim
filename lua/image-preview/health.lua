@@ -102,10 +102,23 @@ function M.check()
     vim.health.info("oil.nvim support is disabled (oil_support = false)")
   end
 
-  -- Clipboard / OSC 5522
-  vim.health.info(
-    "Clipboard image (:ClipboardImage) requires terminal support for OSC 5522 (e.g. Ghostty 1.4+, Kitty). This cannot be reliably detected at check time."
-  )
+  -- Mermaid (mmdr)
+  if config.options.mermaid then
+    if vim.fn.executable("mmdr") == 1 then
+      vim.health.ok("mmdr found (Mermaid diagram rendering enabled)")
+    else
+      vim.health.warn(
+        "mmdr not found",
+        {
+          "Mermaid previews will be skipped.",
+          "Install with: cargo install mermaid-rs-renderer",
+          "Or: brew tap 1jehuang/mmdr && brew install mmdr",
+        }
+      )
+    end
+  else
+    vim.health.info("Mermaid support is disabled (mermaid = false)")
+  end
 end
 
 return M

@@ -15,6 +15,7 @@
 - 不支援 KGP 時，自動回退到外部預覽工具
 - 可選啟用 oil.nvim 支援
 - 可選啟用游標停留自動預覽（例如 Markdown `![]()`）
+- 可選支援 Markdown 中的 ```mermaid 區塊（需安裝 `mmdr`）
 
 ## 需求
 
@@ -38,10 +39,11 @@ vim.pack.add({ "https://github.com/CarsonSlovoka/image-preview.nvim" })
 ```lua
 require("image-preview").setup({
   oil_support = false,          -- 是否在 oil.nvim buffer 中支援預覽
+  mermaid = true,               -- 是否啟用 Mermaid 圖表預覽（需安裝 mmdr）
 
   -- 預設位置與大小（可被 show / update 的 opts 覆寫）
   default = {
-    placement = "center",       -- "center" | "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+    placement = "top-right",       -- "center" | "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
                                 -- 或自訂函式 function(img_w, img_h, cols, rows) return {row, col, width, height} end
     -- row = 2,                 -- 指定絕對位置時會優先於 placement
     -- col = 5,
@@ -197,6 +199,30 @@ require("image-preview").disable_auto()
 
 建議搭配 `vim.o.updatetime = 300`（或更小）讓 `CursorHold` 反應更快。
 
+### Mermaid 圖表預覽
+
+若已安裝 [`mmdr`](https://github.com/1jehuang/mermaid-rs-renderer)（`mermaid-rs-renderer`），並在 `setup()` 中保持 `mermaid = true`（預設值），則游標停留在 Markdown 的 ```mermaid 區塊上時，會自動渲染並顯示圖表。
+
+```lua
+require("image-preview").setup({
+  mermaid = true,   -- 預設即為 true
+})
+require("image-preview").enable_auto({
+  filetypes = { "markdown" },
+})
+```
+
+- 預設輸出 SVG，再由現有流程（KGP / ffmpeg）顯示。
+- 渲染結果會快取在 `stdpath("cache")/image-preview/mermaid/`。
+- 沒安裝 `mmdr` 時會自動跳過，不影響其他圖片預覽。
+- 位置與大小沿用 `setup()` 中的 `default` 設定。
+
+安裝 `mmdr`：
+
+```bash
+cargo install mermaid-rs-renderer
+```
+
 ## 運作方式
 
 1. 從游標位置、視覺選取或（若啟用）oil 取得圖片路徑
@@ -222,6 +248,7 @@ require("image-preview").disable_auto()
 - `ffmpeg`（非 PNG 轉換）
 - 作業系統對應的外部回退工具（macOS Preview / Linux swayimg 或 chafa）
 - oil.nvim 整合（若已啟用）
+- `mmdr`（Mermaid 圖表渲染，若已啟用）
 - 剪貼簿 OSC 5522 相關提示
 
 ## 授權

@@ -10,9 +10,19 @@ local current_auto_id = nil
 local current_path = nil
 
 local image_exts = {
-  png = true, jpg = true, jpeg = true, gif = true, webp = true,
-  bmp = true, tiff = true, tif = true, svg = true, ico = true,
-  avif = true, heic = true, heif = true,
+  png = true,
+  jpg = true,
+  jpeg = true,
+  gif = true,
+  webp = true,
+  bmp = true,
+  tiff = true,
+  tif = true,
+  -- svg = true, -- TODO 目前svg會卡住
+  ico = true,
+  avif = true,
+  heic = true,
+  heif = true,
 }
 
 --- 是否為常見圖片副檔名
@@ -93,7 +103,20 @@ function M.enable(opts)
       end
       return nil
     end
-    return get_raw()
+
+    -- 一般路徑（Markdown ![]() 等）
+    local raw = get_raw()
+    if raw then return raw end
+
+    -- Mermaid 區塊（若啟用）
+    if config.options.mermaid then
+      local mermaid_path = require("image-preview.mermaid").get_image_path()
+      if mermaid_path then
+        return mermaid_path
+      end
+    end
+
+    return nil
   end
 
   local function update()
