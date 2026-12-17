@@ -14,6 +14,10 @@ local png_sig = "\137PNG\r\n\026\n"
 --- 已通知過的快取路徑（session 內只通知一次）
 local notified_cache = {}
 
+--- 記憶體快取：即使 mermaid.cache = false 也記在 RAM，避免同一張圖重複渲染
+--- key = content_hash, value = png bytes
+local memory_cache = {}
+
 --- 確保快取目錄存在
 local function ensure_cache_dir()
   vim.fn.mkdir(cache_dir, "p")
@@ -153,9 +157,16 @@ function M.extract_block()
 end
 
 --- 無快取：在記憶體中渲染成 PNG bytes（mmdr SVG → rsvg-convert PNG）
+--- 成功後會寫入 memory_cache，同一 session 內相同內容直接回傳。
 --- @param content string
 --- @return string|nil png_data
 local function render_to_memory(content)
+  local hash = content_hash(content)
+  local cached = memory_cache[hash]
+  if cached then
+    return cached
+  end
+
   -- 1. mmdr 輸出 SVG 到記憶體
   local ok, job = pcall(vim.system, {
     "mmdr", "-e", "svg", "-i", "-",
@@ -212,7 +223,9 @@ local function render_to_memory(content)
     return nil
   end
 
-  return rsvg_result.stdout
+  local png = rsvg_result.stdout
+  memory_cache[hash] = png
+  return png
 end
 
 --- 有快取：渲染成檔案路徑（或回傳已存在的）
