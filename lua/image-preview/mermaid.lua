@@ -17,6 +17,8 @@ local notified_cache = {}
 --- 記憶體快取：即使 mermaid.cache = false 也記在 RAM，避免同一張圖重複渲染
 --- key = content_hash, value = png bytes
 local memory_cache = {}
+--- FIFO 順序（最舊在前）
+local memory_order = {}
 
 --- 確保快取目錄存在
 local function ensure_cache_dir()
@@ -224,7 +226,21 @@ local function render_to_memory(content)
   end
 
   local png = rsvg_result.stdout
+
+  -- 寫入記憶體快取（帶張數上限與 FIFO 淘汰）
+  local max = config.options.mermaid and config.options.mermaid.memory_cache_max
+  if max == nil then max = 32 end
+  if max > 0 then
+    while #memory_order >= max do
+      local oldest = table.remove(memory_order, 1)
+      if oldest then
+        memory_cache[oldest] = nil
+      end
+    end
+  end
   memory_cache[hash] = png
+  table.insert(memory_order, hash)
+
   return png
 end
 
@@ -290,6 +306,18 @@ end
 function M.get_image_path()
   local path, _ = M.get_preview()
   return path
+end
+
+--- 回傳目前記憶體快取中的張數
+--- @return integer
+function M.memory_cache_count()
+  return #memory_order
+end
+
+--- 清空記憶體快取
+function M.clear_memory_cache()
+  memory_cache = {}
+  memory_order = {}
 end
 
 return M

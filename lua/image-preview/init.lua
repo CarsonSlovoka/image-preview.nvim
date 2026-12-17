@@ -68,4 +68,15 @@ function M.disable_auto()
   auto.disable()
 end
 
+--- 回傳目前 Mermaid 記憶體快取張數
+--- @return integer
+function M.memory_cache_count()
+  return require("image-preview.mermaid").memory_cache_count()
+end
+
+--- 清空 Mermaid 記憶體快取
+function M.clear_memory_cache()
+  require("image-preview.mermaid").clear_memory_cache()
+end
+
 return M

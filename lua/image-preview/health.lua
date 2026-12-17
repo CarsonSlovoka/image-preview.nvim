@@ -127,7 +127,13 @@ function M.check()
       if mermaid_opts.cache then
         vim.health.info("Mermaid cache is enabled (stdpath('cache')/image-preview/mermaid/)")
       else
-        vim.health.info("Mermaid cache is disabled (in-memory render via SVG + rsvg-convert)")
+        local max = mermaid_opts.memory_cache_max or 32
+        local count = require("image-preview.mermaid").memory_cache_count()
+        local limit = max > 0 and tostring(max) or "unlimited"
+        vim.health.info(string.format(
+          "Mermaid cache is disabled (in-memory, %d/%s diagrams)",
+          count, limit
+        ))
         if vim.fn.executable("rsvg-convert") ~= 1 then
           vim.health.warn(
             "rsvg-convert not found (required for no-cache Mermaid preview)",
