@@ -8,6 +8,7 @@ local M = {}
 local auto_group = api.nvim_create_augroup("ImagePreviewAuto", { clear = true })
 local current_auto_id = nil
 local current_path = nil
+local enabled = false
 
 local image_exts = {
   png = true,
@@ -264,6 +265,8 @@ function M.enable(opts)
     group = auto_group,
     callback = update,
   })
+
+  enabled = true
 end
 
 --- 停用自動預覽
@@ -273,6 +276,23 @@ function M.disable()
     core.close(current_auto_id)
     current_auto_id = nil
     current_path = nil
+  end
+  enabled = false
+end
+
+--- 是否已啟用自動預覽
+--- @return boolean
+function M.is_enabled()
+  return enabled
+end
+
+--- 切換自動預覽
+--- @param opts? table 傳給 enable 的選項（僅在從停用切到啟用時使用）
+function M.toggle(opts)
+  if enabled then
+    M.disable()
+  else
+    M.enable(opts)
   end
 end
 

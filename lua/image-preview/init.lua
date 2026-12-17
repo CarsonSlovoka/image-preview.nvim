@@ -8,6 +8,7 @@ local config = require("image-preview.config")
 local auto = require("image-preview.auto")
 local clipboard = require("image-preview.clipboard")
 local adjust = require("image-preview.adjust")
+local commands = require("image-preview.commands")
 
 local M = {}
 
@@ -72,6 +73,23 @@ end
 --- 停用自動預覽
 function M.disable_auto()
   auto.disable()
+end
+
+--- 切換自動預覽
+--- @param opts? table
+function M.toggle_auto(opts)
+  auto.toggle(opts)
+end
+
+--- 是否已啟用自動預覽
+--- @return boolean
+function M.is_auto_enabled()
+  return auto.is_enabled()
+end
+
+--- 開啟動作選單
+function M.menu()
+  commands.menu()
 end
 
 --- 回傳目前 Mermaid 記憶體快取張數

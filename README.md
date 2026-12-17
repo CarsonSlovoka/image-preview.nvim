@@ -83,6 +83,40 @@ vim.keymap.set({ "n", "v" }, "<leader>gi", require("image-preview").toggle, { de
 
 - 有任何預覽開啟時會全部關閉；否則顯示游標下或選取的圖片。
 
+### 指令與選單
+
+提供 `:ImagePreview` 主指令（subcommand 風格）與互動選單，方便操作自動預覽與快取，不需每次打長的 `require(...)`。
+
+```vim
+" 自動預覽
+:ImagePreview auto enable
+:ImagePreview auto disable
+:ImagePreview auto toggle
+
+" 快取（第二個參數可省略，預設 all）
+:ImagePreview cache count
+:ImagePreview cache count mermaid
+:ImagePreview cache clear svg
+:ImagePreview cache clear remote
+:ImagePreview cache clear all
+
+" 開啟動作選單
+:ImagePreview menu
+```
+
+選單會用 `vim.ui.select` 顯示目前狀態，項目包含：
+
+- Auto preview: ON/OFF（選取後切換）
+- Mermaid / SVG / Remote cache 數量（選取後清空）
+- Checkhealth
+
+Lua 中也可直接呼叫：
+
+```lua
+require("image-preview").menu()
+require("image-preview").toggle_auto()
+```
+
 ### 顯示多張與自訂位置
 
 ```lua
