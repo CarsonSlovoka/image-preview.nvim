@@ -511,7 +511,8 @@ end
 --- 動態更新已顯示圖片的位置或大小
 --- @param id? integer 指定 id 則只更新該張；nil 則更新全部目前顯示的，並同步更新預設設定（影響之後的 toggle / 自動預覽）
 --- @param opts table {row?, col?, width?, height?, placement?}
-function M.update(id, opts)
+--- @param silent? boolean 若為 true 則不顯示通知（供互動調整模式使用）
+function M.update(id, opts, silent)
   local function apply(s)
     s.opts = vim.tbl_extend("force", s.opts or {}, opts or {})
     if not s.data then return end
@@ -537,10 +538,39 @@ function M.update(id, opts)
     for _, s in ipairs(list) do
       apply(s)
     end
-    vim.notify(
-      string.format("Defaults updated; applied to %d current image(s)", #list),
-      vim.log.levels.INFO
-    )
+    if not silent then
+      vim.notify(
+        string.format("Defaults updated; applied to %d current image(s)", #list),
+        vim.log.levels.INFO
+      )
+    end
+  end
+end
+
+--- 取得目前任一張圖片的已解析位置與大小（供互動調整使用）
+--- @return table|nil {row, col, width, height}
+function M.get_resolved_placement()
+  for _, s in pairs(sessions) do
+    if s.data then
+      return compute_placement(s.data, s.opts)
+    end
+  end
+  return nil
+end
+
+--- 將預設與所有目前 session 還原到指定 opts（供調整模式取消使用）
+--- @param opts table
+function M.restore_defaults(opts)
+  config.options.default = vim.deepcopy(opts or {})
+  for _, s in pairs(sessions) do
+    s.opts = vim.deepcopy(opts or {})
+    if s.data then
+      if s.img_id then
+        pcall(vim.ui.img.del, s.img_id)
+        s.img_id = nil
+      end
+      display(s, s.data)
+    end
   end
 end
 

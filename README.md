@@ -11,6 +11,7 @@
 - SVG 需安裝 `rsvg-convert`（`brew install librsvg`）才會處理；沒有則跳過
 - 自動置中並依視窗大小縮放（可自訂）
 - 支援多張圖片同時顯示，並可指定每張的位置與大小
+- 互動調整模式：`:ImagePreviewAdjust` 可用按鍵即時移動／縮放圖片
 - 離開 buffer / window、調整視窗大小或離開 Neovim 時自動關閉一般預覽
 - 剪貼簿圖片（`:ClipboardImage`）為持久顯示，不隨 buffer 切換關閉
 - 不支援 KGP 時，自動回退到外部預覽工具
@@ -128,6 +129,34 @@ require("image-preview").update(id, { placement = "top-right" })
 -- 2. 同步更新預設設定，之後用 toggle 或 autocmd 自動預覽也會使用這些值
 require("image-preview").update(nil, { placement = "top", width = 40 })
 ```
+
+#### 互動調整模式（推薦）
+
+開啟任一張預覽後，執行：
+
+```vim
+:ImagePreviewAdjust
+```
+
+或在 Lua 中呼叫 `require("image-preview").adjust()`。
+
+進入後可用按鍵即時調整（圖片會立刻移動／縮放）：
+
+| 按鍵 | 動作 |
+|------|------|
+| `h` / `l` / `←` / `→` | 左右移動 |
+| `j` / `k` / `↓` / `↑` | 上下移動 |
+| `+` / `=` | 寬度 +2 |
+| `-` / `_` | 寬度 -2 |
+| `]` / `>` | 高度 +1 |
+| `[` / `<` | 高度 -1 |
+| `p` | 循環切換 placement 預設位置 |
+| `<CR>` | 確認並儲存為新的預設 |
+| `q` / `<Esc>` | 取消並還原進入前的狀態 |
+
+命令列會持續顯示目前的 `row` / `col` / `width` / `height`。
+
+確認後會同步更新預設設定，之後的 `toggle` 與自動預覽也會套用這些值。
 
 ### 剪貼簿圖片（持久顯示）
 

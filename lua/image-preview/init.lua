@@ -7,6 +7,7 @@ local core = require("image-preview.core")
 local config = require("image-preview.config")
 local auto = require("image-preview.auto")
 local clipboard = require("image-preview.clipboard")
+local adjust = require("image-preview.adjust")
 
 local M = {}
 
@@ -42,6 +43,11 @@ end
 --- @param opts table {row?, col?, width?, height?, placement?}
 function M.update(id, opts)
   core.update(id, opts)
+end
+
+--- 進入互動調整模式（即時按鍵移動／縮放，<CR> 確認，q/<Esc> 取消）
+function M.adjust()
+  adjust.start()
 end
 
 --- 切換預覽（相容舊用法：有任何開啟則全部關閉，否則顯示游標下的圖片）
