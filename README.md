@@ -43,6 +43,7 @@ require("image-preview").setup({
   mermaid = {                   -- Mermaid 圖表預覽設定（需安裝 mmdr）
     enabled = true,             -- 是否啟用
     cache = false,              -- 是否使用快取（預設 false，純記憶體渲染）
+    auto_file = true,           -- 是否自動預覽 .mmd / .mermaid 檔案（或 filetype=mermaid）
   },
 
   -- 預設位置與大小（可被 show / update 的 opts 覆寫）
@@ -205,17 +206,22 @@ require("image-preview").disable_auto()
 
 ### Mermaid 圖表預覽
 
-若已安裝 [`mmdr`](https://github.com/1jehuang/mermaid-rs-renderer)（`mermaid-rs-renderer`），並在 `setup()` 中啟用 Mermaid，則游標停留在 Markdown 的 ```mermaid 區塊上時，會自動渲染並顯示圖表。
+若已安裝 [`mmdr`](https://github.com/1jehuang/mermaid-rs-renderer)（`mermaid-rs-renderer`），並在 `setup()` 中啟用 Mermaid，則：
+
+- 游標停留在 Markdown 的 ```mermaid 區塊上時，會自動渲染並顯示圖表。
+- 開啟 `.mmd` / `.mermaid` 檔案（或 `filetype=mermaid`）時，會把整份內容當成 Mermaid 來源渲染（`mermaid.auto_file = true` 時）。
+- 若啟用 `oil_support`，在 oil buffer 中游標停留在 `.mmd` / `.mermaid` 檔案上也會同樣預覽。
 
 ```lua
 require("image-preview").setup({
   mermaid = {
     enabled = true,   -- 預設 true
     cache = false,    -- 預設 false（純記憶體，不寫檔）
+    auto_file = true, -- 預設 true（自動預覽 .mmd / .mermaid 檔）
   },
 })
 require("image-preview").enable_auto({
-  filetypes = { "markdown" },
+  filetypes = { "markdown" },  -- .mmd / .mermaid 檔（或 filetype=mermaid）即使不在此清單也會預覽
 })
 ```
 

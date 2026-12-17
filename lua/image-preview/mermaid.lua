@@ -283,15 +283,14 @@ local function render_to_cache(content)
   return out_path
 end
 
---- 如果目前游標在 mermaid 區塊內，回傳預覽結果
+--- 根據內容渲染成預覽（供區塊或整檔使用）
+--- @param content string
 --- @return string|nil path, string|nil data
-function M.get_preview()
+function M.render_content(content)
   local mermaid_opts = config.options.mermaid
   if not mermaid_opts or not mermaid_opts.enabled then return nil, nil end
   if vim.fn.executable("mmdr") ~= 1 then return nil, nil end
-
-  local content = M.extract_block()
-  if not content then return nil, nil end
+  if not content or content:match("^%s*$") then return nil, nil end
 
   if mermaid_opts.cache then
     local path = render_to_cache(content)
@@ -300,6 +299,14 @@ function M.get_preview()
     local data = render_to_memory(content)
     return nil, data
   end
+end
+
+--- 如果目前游標在 mermaid 區塊內，回傳預覽結果
+--- @return string|nil path, string|nil data
+function M.get_preview()
+  local content = M.extract_block()
+  if not content then return nil, nil end
+  return M.render_content(content)
 end
 
 -- 保留舊 API 名稱（只回傳 path，供其他可能的呼叫）

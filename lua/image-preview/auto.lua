@@ -25,12 +25,35 @@ local image_exts = {
   heif = true,
 }
 
+local mermaid_exts = {
+  mmd = true,
+  mermaid = true,
+}
+
 --- 是否為常見圖片副檔名
 --- @param path string
 --- @return boolean
 local function is_image(path)
   local ext = path:match("%.([^%.]+)$")
   return ext and image_exts[ext:lower()] or false
+end
+
+--- 是否為 Mermaid 來源檔（副檔名）
+--- @param path string
+--- @return boolean
+local function is_mermaid_source(path)
+  local ext = path:match("%.([^%.]+)$")
+  return ext and mermaid_exts[ext:lower()] or false
+end
+
+--- 目前 buffer 是否為 Mermaid 來源（副檔名或 filetype）
+--- @return boolean
+local function is_current_mermaid_file()
+  if vim.bo.filetype == "mermaid" then
+    return true
+  end
+  local name = api.nvim_buf_get_name(0)
+  return name ~= "" and is_mermaid_source(name)
 end
 
 --- Markdown 風格：![alt](path) 或 ![](path)
@@ -91,15 +114,41 @@ function M.enable(opts)
     if config.options.oil_support and vim.bo.filetype == "oil" then
       return true
     end
+    -- Mermaid 來源檔（.mmd / .mermaid 或 filetype=mermaid）在 auto_file 開啟時允許
+    local mermaid_opts = config.options.mermaid
+    if mermaid_opts and mermaid_opts.enabled and mermaid_opts.auto_file ~= false
+        and is_current_mermaid_file() then
+      return true
+    end
     return vim.tbl_contains(filetypes, vim.bo.filetype)
   end
 
   local function get_candidate()
+    local mermaid_mod = require("image-preview.mermaid")
+    local mermaid_opts = config.options.mermaid
+    local auto_file = mermaid_opts and mermaid_opts.enabled and mermaid_opts.auto_file ~= false
+
     -- oil 優先（需 oil_support）
     if config.options.oil_support and vim.bo.filetype == "oil" then
       local oil_path = require("image-preview.oil").get_path()
-      if oil_path and is_image(oil_path) then
+      if not oil_path then return nil end
+
+      if is_image(oil_path) then
         return oil_path
+      end
+
+      -- Mermaid 來源檔（.mmd / .mermaid）
+      if auto_file and is_mermaid_source(oil_path) then
+        local lines = vim.fn.readfile(oil_path)
+        if lines and #lines > 0 then
+          local content = table.concat(lines, "\n")
+          local path, data = mermaid_mod.render_content(content)
+          if path then return path end
+          if data then
+            local hash = tostring(#data) .. "_" .. data:sub(1, 16):gsub("%W", "_")
+            return { data = data, key = "mermaid-file:" .. hash }
+          end
+        end
       end
       return nil
     end
@@ -108,9 +157,23 @@ function M.enable(opts)
     local raw = get_raw()
     if raw then return raw end
 
+    -- 整份 Mermaid 來源檔（副檔名或 filetype=mermaid）
+    if auto_file and is_current_mermaid_file() then
+      local lines = api.nvim_buf_get_lines(0, 0, -1, false)
+      local content = table.concat(lines, "\n")
+      if content and not content:match("^%s*$") then
+        local path, data = mermaid_mod.render_content(content)
+        if path then return path end
+        if data then
+          local hash = tostring(#data) .. "_" .. data:sub(1, 16):gsub("%W", "_")
+          return { data = data, key = "mermaid-file:" .. hash }
+        end
+      end
+    end
+
     -- Mermaid 區塊（若啟用）
-    if config.options.mermaid and config.options.mermaid.enabled then
-      local path, data = require("image-preview.mermaid").get_preview()
+    if mermaid_opts and mermaid_opts.enabled then
+      local path, data = mermaid_mod.get_preview()
       if path then
         return path
       end

@@ -10,6 +10,7 @@
 --- @field enabled boolean 是否啟用 Mermaid 圖表預覽（需安裝 mmdr）
 --- @field cache boolean 是否使用快取（預設 false，避免寫入磁碟）
 --- @field memory_cache_max? integer 記憶體快取張數上限（僅在 cache = false 時生效，預設 32，0 表示無上限）
+--- @field auto_file? boolean 是否自動預覽 .mmd / .mermaid 檔案（或 filetype=mermaid），預設 true
 
 --- @class image-preview.Config
 --- @field oil_support boolean 是否啟用 oil.nvim 支援
@@ -21,9 +22,10 @@ local M = {}
 local defaults = {
   oil_support = false,
   mermaid = {
-    enabled = true, -- 有安裝 mmdr 時才會真正生效
-    cache = false,  -- 預設不使用快取
+    enabled = true,        -- 有安裝 mmdr 時才會真正生效
+    cache = false,         -- 預設不使用快取
     memory_cache_max = 32, -- 記憶體快取張數上限（0 = 無上限）
+    auto_file = true,      -- 自動預覽 .mmd / .mermaid 檔案
   },
   default = {
     placement = "top-right",
