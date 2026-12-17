@@ -44,11 +44,11 @@ function M.check()
 
   -- rsvg-convert (for SVG)
   if vim.fn.executable("rsvg-convert") == 1 then
-    vim.health.ok("rsvg-convert found (SVG preview enabled)")
+    vim.health.ok("rsvg-convert found (SVG file and ```svg block preview enabled)")
   else
     vim.health.info(
       "rsvg-convert not found",
-      { "SVG files will be skipped. Install with: brew install librsvg" }
+      { "SVG files and ```svg code blocks will be skipped. Install with: brew install librsvg" }
     )
   end
 
@@ -153,6 +153,27 @@ function M.check()
     end
   else
     vim.health.info("Mermaid support is disabled (mermaid.enabled = false)")
+  end
+
+  -- SVG code blocks
+  local svg_opts = config.options.svg
+  if svg_opts and svg_opts.enabled ~= false then
+    if vim.fn.executable("rsvg-convert") == 1 then
+      local max = svg_opts.memory_cache_max or 32
+      local count = require("image-preview.svg").memory_cache_count()
+      local limit = max > 0 and tostring(max) or "unlimited"
+      vim.health.ok(string.format(
+        "SVG code block preview enabled (in-memory, %d/%s diagrams)",
+        count, limit
+      ))
+    else
+      vim.health.info(
+        "SVG code block preview requires rsvg-convert",
+        { "Install librsvg, or set svg.enabled = false in setup()" }
+      )
+    end
+  else
+    vim.health.info("SVG code block preview is disabled (svg.enabled = false)")
   end
 end
 

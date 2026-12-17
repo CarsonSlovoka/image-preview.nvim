@@ -17,6 +17,7 @@
 - 可選啟用 oil.nvim 支援
 - 可選啟用游標停留自動預覽（例如 Markdown `![]()`）
 - 可選支援 Markdown 中的 ```mermaid 區塊（需安裝 `mmdr`）
+- 可選支援 Markdown 中的 ```svg 區塊（需安裝 `rsvg-convert`）
 
 ## 需求
 
@@ -27,6 +28,7 @@
   - **Linux**：優先 `swayimg`，其次 `chafa`（需自行定義 `:Chafa` 指令）
   - 其他系統：目前無內建外部工具支援
 - 非 PNG 格式轉換：需安裝 `ffmpeg`（可選）
+- SVG 檔案與 ```svg 區塊：需安裝 `rsvg-convert`（可選，`brew install librsvg`）
 - oil.nvim 支援（可選）：需已安裝並載入 oil.nvim
 
 ## 安裝
@@ -44,6 +46,10 @@ require("image-preview").setup({
     enabled = true,             -- 是否啟用
     cache = false,              -- 是否使用快取（預設 false，純記憶體渲染）
     auto_file = true,           -- 是否自動預覽 .mmd / .mermaid 檔案（或 filetype=mermaid）
+  },
+  svg = {                       -- SVG 程式碼區塊預覽設定（需安裝 rsvg-convert）
+    enabled = true,             -- 是否啟用
+    -- memory_cache_max = 32,   -- 記憶體快取張數上限（0 = 無上限）
   },
 
   -- 預設位置與大小（可被 show / update 的 opts 覆寫）
@@ -246,6 +252,28 @@ brew install librsvg
 sudo apt install librsvg2-bin
 ```
 
+### SVG 程式碼區塊預覽
+
+若已安裝 `rsvg-convert`（`librsvg`），並在 `setup()` 中啟用 SVG（預設啟用），則游標停留在 Markdown 的 ```svg 區塊上時，會將區塊內容轉成 PNG 並顯示。
+
+```lua
+require("image-preview").setup({
+  svg = {
+    enabled = true,            -- 預設 true
+    -- memory_cache_max = 32,  -- 記憶體快取張數上限（0 = 無上限）
+  },
+})
+require("image-preview").enable_auto({
+  filetypes = { "markdown" },
+})
+```
+
+- 需安裝 `rsvg-convert`（`brew install librsvg` 或 `apt install librsvg2-bin`）。
+- 內容會在記憶體中轉換（`rsvg-convert` → PNG bytes），不寫入磁碟。
+- 有簡單的內容雜湊快取，避免同一段 SVG 重複轉換。
+- 沒安裝 `rsvg-convert` 時會自動跳過。
+- 位置與大小沿用 `setup()` 中的 `default` 設定。
+
 ## 運作方式
 
 1. 從游標位置、視覺選取或（若啟用）oil 取得圖片路徑
@@ -272,6 +300,7 @@ sudo apt install librsvg2-bin
 - 作業系統對應的外部回退工具（macOS Preview / Linux swayimg 或 chafa）
 - oil.nvim 整合（若已啟用）
 - `mmdr`（Mermaid 圖表渲染，若已啟用）
+- `rsvg-convert`（SVG 檔案與 ```svg 區塊預覽）
 - 剪貼簿 OSC 5522 相關提示
 
 ## 授權

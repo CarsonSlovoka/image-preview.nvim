@@ -184,6 +184,17 @@ function M.enable(opts)
       end
     end
 
+    -- SVG 程式碼區塊（若啟用）
+    local svg_opts = config.options.svg
+    if svg_opts and svg_opts.enabled ~= false then
+      local svg_mod = require("image-preview.svg")
+      local path, data = svg_mod.get_preview()
+      if data then
+        local hash = tostring(#data) .. "_" .. data:sub(1, 16):gsub("%W", "_")
+        return { data = data, key = "svg:" .. hash }
+      end
+    end
+
     return nil
   end
 

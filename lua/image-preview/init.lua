@@ -79,4 +79,15 @@ function M.clear_memory_cache()
   require("image-preview.mermaid").clear_memory_cache()
 end
 
+--- 回傳目前 SVG 程式碼區塊記憶體快取張數
+--- @return integer
+function M.svg_memory_cache_count()
+  return require("image-preview.svg").memory_cache_count()
+end
+
+--- 清空 SVG 程式碼區塊記憶體快取
+function M.clear_svg_memory_cache()
+  require("image-preview.svg").clear_memory_cache()
+end
+
 return M
