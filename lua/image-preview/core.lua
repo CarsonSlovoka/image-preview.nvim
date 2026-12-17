@@ -548,14 +548,44 @@ function M.update(id, opts, silent)
 end
 
 --- 取得目前任一張圖片的已解析位置與大小（供互動調整使用）
+--- @param id? integer 指定 id 則只取該張；否則取第一張有資料的
 --- @return table|nil {row, col, width, height}
-function M.get_resolved_placement()
+function M.get_resolved_placement(id)
+  if id then
+    local s = sessions[id]
+    if s and s.data then
+      return compute_placement(s.data, s.opts)
+    end
+    return nil
+  end
   for _, s in pairs(sessions) do
     if s.data then
       return compute_placement(s.data, s.opts)
     end
   end
   return nil
+end
+
+--- 列出目前開啟且有資料的 session（供選擇器使用）
+--- @return table[] {id, source, path, row, col, width, height}
+function M.list_sessions()
+  local list = {}
+  for id, s in pairs(sessions) do
+    if s.data then
+      local place = compute_placement(s.data, s.opts)
+      table.insert(list, {
+        id = id,
+        source = s.source or (s.path and "file" or "unknown"),
+        path = s.path,
+        row = place.row,
+        col = place.col,
+        width = place.width,
+        height = place.height,
+      })
+    end
+  end
+  table.sort(list, function(a, b) return a.id < b.id end)
+  return list
 end
 
 --- 將預設與所有目前 session 還原到指定 opts（供調整模式取消使用）
@@ -572,6 +602,31 @@ function M.restore_defaults(opts)
       display(s, s.data)
     end
   end
+end
+
+--- 將單一 session 的 opts 完全取代並重新顯示（供個別調整使用）
+--- @param id integer
+--- @param opts table
+function M.restore_session(id, opts)
+  local s = sessions[id]
+  if not s then return end
+  s.opts = vim.deepcopy(opts or {})
+  if s.data then
+    if s.img_id then
+      pcall(vim.ui.img.del, s.img_id)
+      s.img_id = nil
+    end
+    display(s, s.data)
+  end
+end
+
+--- 取得單一 session 目前的 opts 副本（供取消還原）
+--- @param id integer
+--- @return table|nil
+function M.get_session_opts(id)
+  local s = sessions[id]
+  if not s then return nil end
+  return vim.deepcopy(s.opts or {})
 end
 
 --- 是否有任何開啟中的預覽

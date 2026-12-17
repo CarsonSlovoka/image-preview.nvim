@@ -140,7 +140,10 @@ require("image-preview").update(nil, { placement = "top", width = 40 })
 
 或在 Lua 中呼叫 `require("image-preview").adjust()`。
 
-進入後可用按鍵即時調整（圖片會立刻移動／縮放）：
+- **只有一張圖片**：直接進入按鍵調整模式（等同調整全部並更新預設）。
+- **有多張圖片**：先用 `vim.ui.select` 選擇目標。第一個選項永遠是 `All (update defaults)`，之後是各張圖片（顯示 `id`、來源、目前的 row/col/width/height）。
+
+進入按鍵模式後可用以下按鍵**即時**調整（圖片會立刻移動／縮放）：
 
 | 按鍵 | 動作 |
 |------|------|
@@ -151,12 +154,13 @@ require("image-preview").update(nil, { placement = "top", width = 40 })
 | `]` / `>` | 高度 +1 |
 | `[` / `<` | 高度 -1 |
 | `p` | 循環切換 placement 預設位置 |
-| `<CR>` | 確認並儲存為新的預設 |
+| `<CR>` | 確認 |
 | `q` / `<Esc>` | 取消並還原進入前的狀態 |
 
-命令列會持續顯示目前的 `row` / `col` / `width` / `height`。
+- 選擇 **All** 並確認後：會同步更新預設設定，之後的 `toggle` 與自動預覽也會套用。
+- 選擇 **特定 id** 並確認後：只調整那一張，不影響其他圖片也不改預設設定（適合 `:ClipboardImage` 新增多張後個別微調）。
 
-確認後會同步更新預設設定，之後的 `toggle` 與自動預覽也會套用這些值。
+命令列會顯示目前目標與 `row` / `col` / `width` / `height`。
 
 ### 剪貼簿圖片（持久顯示）
 
