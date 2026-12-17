@@ -155,7 +155,14 @@ function M.enable(opts)
 
     -- 一般路徑（Markdown ![]() 等）
     local raw = get_raw()
-    if raw then return raw end
+    if raw then
+      local remote_opts = config.options.remote
+      if remote_opts and remote_opts.enabled ~= false
+          and type(raw) == "string" and raw:match("^https?://") then
+        return { remote = raw }
+      end
+      return raw
+    end
 
     -- 整份 Mermaid 來源檔（副檔名或 filetype=mermaid）
     if auto_file and is_current_mermaid_file() then
@@ -209,7 +216,7 @@ function M.enable(opts)
     end
 
     local raw = get_candidate()
-    local path, data, key
+    local path, data, key, remote_url
     if type(raw) == "string" then
       path = normalize(raw)
       -- oil 路徑已是絕對路徑，normalize 仍會做 filereadable 檢查
@@ -220,6 +227,9 @@ function M.enable(opts)
     elseif type(raw) == "table" and raw.data then
       data = raw.data
       key = raw.key
+    elseif type(raw) == "table" and raw.remote then
+      remote_url = raw.remote
+      key = "remote:" .. remote_url
     end
 
     if key == current_path then return end
@@ -234,6 +244,15 @@ function M.enable(opts)
       current_auto_id = core.show(path)
     elseif data then
       current_auto_id = core.show_data(data)
+    elseif remote_url then
+      local remote_mod = require("image-preview.remote")
+      remote_mod.fetch(remote_url, function(png)
+        -- 使用者已移開游標
+        if current_path ~= key then return end
+        if png then
+          current_auto_id = core.show_data(png)
+        end
+      end)
     end
   end
 

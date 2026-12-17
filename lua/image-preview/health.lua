@@ -175,6 +175,27 @@ function M.check()
   else
     vim.health.info("SVG code block preview is disabled (svg.enabled = false)")
   end
+
+  -- Remote images
+  local remote_opts = config.options.remote
+  if remote_opts and remote_opts.enabled ~= false then
+    if vim.fn.executable("curl") == 1 then
+      local max = remote_opts.memory_cache_max or 32
+      local count = require("image-preview.remote").memory_cache_count()
+      local limit = max > 0 and tostring(max) or "unlimited"
+      vim.health.ok(string.format(
+        "Remote image preview enabled (curl, in-memory %d/%s, max %d bytes, timeout %dms)",
+        count, limit, remote_opts.max_size or 0, remote_opts.timeout or 0
+      ))
+    else
+      vim.health.warn(
+        "Remote image preview requires curl",
+        { "Install curl, or set remote.enabled = false in setup()" }
+      )
+    end
+  else
+    vim.health.info("Remote image preview is disabled (remote.enabled = false)")
+  end
 end
 
 return M

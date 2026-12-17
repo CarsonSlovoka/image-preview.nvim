@@ -18,6 +18,7 @@
 - 可選啟用游標停留自動預覽（例如 Markdown `![]()`）
 - 可選支援 Markdown 中的 ```mermaid 區塊（需安裝 `mmdr`）
 - 可選支援 Markdown 中的 ```svg 區塊（需安裝 `rsvg-convert`）
+- 可選支援 Markdown 中的遠端圖片 `![](https://...)`（需安裝 `curl`，預設開啟）
 
 ## 需求
 
@@ -29,6 +30,7 @@
   - 其他系統：目前無內建外部工具支援
 - 非 PNG 格式轉換：需安裝 `ffmpeg`（可選）
 - SVG 檔案與 ```svg 區塊：需安裝 `rsvg-convert`（可選，`brew install librsvg`）
+- 遠端圖片（`![](https://...)`）：需安裝 `curl`（可選）；非 PNG 格式另需 `ffmpeg`
 - oil.nvim 支援（可選）：需已安裝並載入 oil.nvim
 
 ## 安裝
@@ -49,6 +51,12 @@ require("image-preview").setup({
   },
   svg = {                       -- SVG 程式碼區塊預覽設定（需安裝 rsvg-convert）
     enabled = true,             -- 是否啟用
+    -- memory_cache_max = 32,   -- 記憶體快取張數上限（0 = 無上限）
+  },
+  remote = {                    -- 遠端圖片預覽（Markdown ![](https://...)）
+    enabled = true,             -- 是否啟用
+    max_size = 3 * 1024 * 1024, -- 最大下載大小（位元組，預設 3MB）
+    timeout = 1500,             -- 超時（毫秒）
     -- memory_cache_max = 32,   -- 記憶體快取張數上限（0 = 無上限）
   },
 
@@ -274,6 +282,40 @@ require("image-preview").enable_auto({
 - 沒安裝 `rsvg-convert` 時會自動跳過。
 - 位置與大小沿用 `setup()` 中的 `default` 設定。
 
+### 遠端圖片預覽
+
+若已安裝 `curl`，並在 `setup()` 中啟用遠端圖片（預設啟用），則游標停留在 Markdown 的 `![](https://...)` 或 `![alt](http://...)` 上時，會非同步下載並顯示。
+
+```lua
+require("image-preview").setup({
+  remote = {
+    enabled = true,             -- 預設 true
+    max_size = 3 * 1024 * 1024, -- 最大下載大小（預設 3MB）
+    timeout = 1500,             -- 超時毫秒（預設 1500）
+    -- memory_cache_max = 32,   -- 記憶體快取張數上限（0 = 無上限）
+  },
+})
+require("image-preview").enable_auto({
+  filetypes = { "markdown" },
+})
+```
+
+- 僅允許 `http://` 與 `https://`。
+- 阻擋 `localhost`、`127.0.0.1`、私有 IP（含解析後檢查），且 `curl` 使用 `--max-redirs 0`。
+- 支援 PNG、JPEG、WebP。非 PNG 會透過 `ffmpeg` 轉成 PNG 後顯示。
+- 下載結果快取在記憶體中（URL → PNG bytes），同一張圖第二次 hover 幾乎瞬間。
+- 失敗（超時、超過大小、不支援格式、被阻擋等）會以 `vim.notify` 通知一次。
+- 需安裝 `curl`；非 PNG 格式另需 `ffmpeg`。
+- 位置與大小沿用 `setup()` 中的 `default` 設定。
+
+可用 API 管理快取：
+
+```lua
+local ip = require("image-preview")
+ip.remote_memory_cache_count()   -- 目前快取張數
+ip.clear_remote_memory_cache()   -- 清空
+```
+
 ## 運作方式
 
 1. 從游標位置、視覺選取或（若啟用）oil 取得圖片路徑
@@ -301,6 +343,7 @@ require("image-preview").enable_auto({
 - oil.nvim 整合（若已啟用）
 - `mmdr`（Mermaid 圖表渲染，若已啟用）
 - `rsvg-convert`（SVG 檔案與 ```svg 區塊預覽）
+- `curl`（遠端圖片預覽，若已啟用）
 - 剪貼簿 OSC 5522 相關提示
 
 ## 授權

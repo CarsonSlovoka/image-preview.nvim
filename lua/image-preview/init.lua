@@ -90,4 +90,15 @@ function M.clear_svg_memory_cache()
   require("image-preview.svg").clear_memory_cache()
 end
 
+--- 回傳目前遠端圖片記憶體快取張數
+--- @return integer
+function M.remote_memory_cache_count()
+  return require("image-preview.remote").memory_cache_count()
+end
+
+--- 清空遠端圖片記憶體快取
+function M.clear_remote_memory_cache()
+  require("image-preview.remote").clear_memory_cache()
+end
+
 return M
