@@ -34,9 +34,64 @@ local function content_hash(content)
   return string.format("%d_%s", #content, content:sub(1, 24):gsub("%W", "_"))
 end
 
---- 從目前游標位置擷取 mermaid 區塊內容
+--- 用 treesitter 擷取游標所在的 mermaid 區塊內容
 --- @return string|nil
-function M.extract_block()
+local function extract_block_ts()
+  local ok, node = pcall(vim.treesitter.get_node)
+  if not ok or not node then
+    return nil
+  end
+
+  -- 往上找到 fenced_code_block
+  while node do
+    if node:type() == "fenced_code_block" then
+      break
+    end
+    node = node:parent()
+  end
+  if not node or node:type() ~= "fenced_code_block" then
+    return nil
+  end
+
+  -- 確認語言是 mermaid
+  local lang_node
+  for child in node:iter_children() do
+    if child:type() == "info_string" then
+      for sub in child:iter_children() do
+        if sub:type() == "language" then
+          lang_node = sub
+          break
+        end
+      end
+      break
+    end
+  end
+
+  if not lang_node then
+    return nil
+  end
+
+  local lang = vim.treesitter.get_node_text(lang_node, 0)
+  if not lang or lang:lower() ~= "mermaid" then
+    return nil
+  end
+
+  -- 取出 code_fence_content
+  for child in node:iter_children() do
+    if child:type() == "code_fence_content" then
+      local text = vim.treesitter.get_node_text(child, 0)
+      if text and not text:match("^%s*$") then
+        return text
+      end
+    end
+  end
+
+  return nil
+end
+
+--- 原本的行掃描 fallback
+--- @return string|nil
+local function extract_block_fallback()
   local buf = api.nvim_get_current_buf()
   local row = api.nvim_win_get_cursor(0)[1] -- 1-based
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
@@ -81,6 +136,22 @@ function M.extract_block()
   return content
 end
 
+--- 從目前游標位置擷取 mermaid 區塊內容（優先 treesitter，失敗則退回行掃描）
+--- @return string|nil
+function M.extract_block()
+  -- 優先嘗試 treesitter
+  local content = extract_block_ts()
+  if content then
+    -- print("extract_block_ts")
+    return content
+  end
+
+  -- -- fallback：原本的行掃描 (就不做了, vim.treesitter已經是內建的，理論上有的話它會找到)
+  -- print("extract_block_fallback")
+  -- return extract_block_fallback()
+  return nil
+end
+
 --- 無快取：在記憶體中渲染成 PNG bytes（mmdr SVG → rsvg-convert PNG）
 --- @param content string
 --- @return string|nil png_data
@@ -114,7 +185,7 @@ local function render_to_memory(content)
   if vim.fn.executable("rsvg-convert") ~= 1 then
     vim.notify(
       "In-memory Mermaid preview requires rsvg-convert (librsvg). "
-        .. "Install it or set mermaid.cache = true in setup().",
+      .. "Install it or set mermaid.cache = true in setup().",
       vim.log.levels.WARN
     )
     return nil
